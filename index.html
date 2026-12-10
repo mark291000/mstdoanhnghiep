@@ -45,8 +45,7 @@
             border-collapse: separate;
             border-spacing: 0;
             table-layout: fixed;
-            width: max-content;
-            min-width: 100%;
+            width: 100%;
         }
 
         .excel-grid th,
@@ -210,7 +209,7 @@
                     Tra Cứu Thông Tin Doanh Nghiệp (MST)
                 </h1>
                 <p class="text-[11px] text-emerald-100 hidden sm:block">
-                    Hỗ trợ dán hàng loạt từ Excel
+                    Nguồn dữ liệu: VietQR Business API • Hỗ trợ dán hàng loạt từ Excel
                 </p>
             </div>
         </div>
@@ -219,7 +218,7 @@
         <div class="flex items-center gap-2 sm:gap-4 text-xs">
             <div id="queueBadge" class="hidden items-center gap-1.5 bg-amber-500/20 border border-amber-300/40 text-amber-100 px-2.5 py-1 rounded-full font-medium">
                 <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
-                <span id="queueText">Đang tra cứu...</span>
+                <span id="queueText">Đang tra cứu (cách 2s/dòng)...</span>
             </div>
             <div class="bg-[#185c37] px-3 py-1.5 rounded border border-white/15 flex items-center gap-3">
                 <span title="Tổng số dòng có MST">MST: <strong id="statTotal" class="font-mono text-white">0</strong></span>
@@ -266,6 +265,47 @@
                 </svg>
                 <span>Xóa dữ liệu</span>
             </button>
+
+            <button id="btnRetryErrors" type="button"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 transition cursor-pointer"
+                title="Tra cứu lại toàn bộ các dòng đang báo lỗi">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 4v6h6"></path>
+                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+                <span>Thử lại dòng lỗi</span>
+            </button>
+        </div>
+
+        <!-- Cấu hình chế độ kết nối & Proxy CORS -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <label for="connectionModeSelect" class="text-gray-600 font-medium hidden md:inline">Kết nối:</label>
+            <select id="connectionModeSelect"
+                class="px-2 py-1.5 rounded text-xs bg-white border border-gray-300 text-gray-800 focus:outline-none focus:border-[#217346] cursor-pointer"
+                title="Chọn chế độ gọi API VietQR">
+                <option value="auto">Tự động (Trực tiếp → Proxy CORS)</option>
+                <option value="direct">Trực tiếp VietQR</option>
+                <option value="proxy">Chỉ dùng Proxy CORS</option>
+            </select>
+            <input id="customProxyInput" type="text"
+                class="w-44 lg:w-56 px-2 py-1 rounded text-xs font-mono bg-white border border-gray-300 text-gray-700 focus:outline-none focus:border-[#217346]"
+                placeholder="Prefix proxy (vd: https://.../?url=)"
+                title="Tùy chỉnh tiền tố Proxy CORS (sẽ nối encodeURIComponent(url) hoặc url trực tiếp)">
+            <button id="btnSaveProxy" type="button"
+                class="px-2 py-1.5 rounded text-xs font-medium bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 transition cursor-pointer"
+                title="Áp dụng cấu hình kết nối & proxy">
+                Áp dụng
+            </button>
+            <span class="text-gray-300 hidden lg:inline">|</span>
+            <label for="delayModeSelect" class="text-gray-600 font-medium hidden md:inline" title="Tăng giãn cách giữa các dòng để tránh bị API/Proxy giới hạn tần suất">Giãn cách:</label>
+            <select id="delayModeSelect"
+                class="px-2 py-1.5 rounded text-xs bg-white border border-gray-300 text-gray-800 focus:outline-none focus:border-[#217346] cursor-pointer"
+                title="Khoảng thời gian nghỉ giữa mỗi lần gọi API (tăng lên nếu dán danh sách lớn)">
+                <option value="2000">2s / dòng (Nhanh)</option>
+                <option value="4000" selected>4s / dòng (Khuyên dùng)</option>
+                <option value="6000">6s / dòng (An toàn)</option>
+                <option value="10000">10s / dòng (Danh sách lớn)</option>
+            </select>
         </div>
 
         <!-- Nhóm nút xuất dữ liệu -->
@@ -305,16 +345,16 @@
     </div>
 
     <!-- 4. VÙNG BẢNG TÍNH CHÍNH (SPREADSHEET VIEWPORT) -->
-    <main id="sheetContainer" class="flex-1 overflow-auto bg-white relative">
+    <main id="sheetContainer" class="flex-1 overflow-y-auto overflow-x-hidden bg-white relative">
         <table class="excel-grid" id="excelTable">
             <colgroup>
-                <col style="width: 46px;">  <!-- STT -->
-                <col style="width: 145px;"> <!-- A: MST -->
-                <col style="width: 310px;"> <!-- B: Tên doanh nghiệp -->
-                <col style="width: 260px;"> <!-- C: Tên quốc tế -->
-                <col style="width: 170px;"> <!-- D: Tên viết tắt -->
-                <col style="width: 380px;"> <!-- E: Địa chỉ -->
-                <col style="width: 190px;"> <!-- F: Trạng thái / Ghi chú -->
+                <col style="width: 3.5%;">  <!-- STT -->
+                <col style="width: 11.5%;"> <!-- A: MST -->
+                <col style="width: 22%;">   <!-- B: Tên doanh nghiệp -->
+                <col style="width: 18%;">   <!-- C: Tên quốc tế -->
+                <col style="width: 11%;">   <!-- D: Tên viết tắt -->
+                <col style="width: 22%;">   <!-- E: Địa chỉ -->
+                <col style="width: 12%;">   <!-- F: Trạng thái / Ghi chú -->
             </colgroup>
             <thead>
                 <!-- Hàng ký hiệu cột Excel: A, B, C, D, E, F -->
@@ -367,9 +407,11 @@
     <!-- 5. THANH TRẠNG THÁI DƯỚI CÙNG (EXCEL STATUS BAR) -->
     <footer class="bg-[#f3f2f1] border-t border-[#d4d4d4] px-3 py-1 flex items-center justify-between text-[11px] text-gray-600 shrink-0">
         <div class="flex items-center gap-3">
-            <span class="font-medium text-[#217346]">● Sẵn sàng</span>
+            <span id="footerStatusText" class="font-medium text-[#217346]">● Sẵn sàng (Độ trễ API: 4s/dòng)</span>
             <span class="hidden sm:inline text-gray-400">|</span>
-            <span class="hidden sm:inline">Các cột B → F được khóa chỉnh sửa tự động</span>
+            <span id="activeRouteBadge" class="hidden sm:inline font-mono text-[10.5px] bg-white px-2 py-0.5 rounded border border-gray-300 text-gray-700">
+                Chế độ: Tự động (Trực tiếp VietQR)
+            </span>
         </div>
         <div class="flex items-center gap-3">
             <span>Tổng số dòng: <strong id="totalRowsLabel">25</strong></span>
@@ -423,27 +465,46 @@
             INITIAL_ROWS: 25,
             ADD_ROWS_STEP: 20,
             API_BASE: 'https://api.vietqr.io/v2/business/',
-            MAX_CONCURRENT_REQUESTS: 3, // Giới hạn tối đa 3 request chạy song song để tránh rate-limit
-            REQUEST_DELAY_MS: 220       // Độ trễ nhẹ giữa các lượt gọi API
+            MAX_CONCURRENT_REQUESTS: 1, // Chạy tuần tự từng dòng một
+            REQUEST_DELAY_MS: 4000,     // Mặc định 4 giây (4000ms) giữa các lượt gọi API để tránh bị chặn
+            JITTER_MAX_MS: 900,         // Cộng thêm ngẫu nhiên 0-0.9s giúp nhịp gọi tự nhiên hơn, tránh bot-detection
+            COOLDOWN_ON_BLOCK_MS: 12000,// Tạm nghỉ 12s nếu phát hiện bị chặn liên tiếp / Rate Limit
+            REQUEST_TIMEOUT_MS: 10000,  // Timeout mỗi lần gọi API (10s)
+            MAX_AUTO_RETRIES: 2,        // Số lần tự động thử lại khi gặp lỗi tạm thời/429/503/mạng
+            DEFAULT_PROXIES: [
+                { label: 'Proxy bọc JSON (AllOrigins)', prefix: 'https://api.allorigins.win/get?url=', wrappedJson: true },
+                { label: 'Proxy trung gian (CodeTabs)', prefix: 'https://api.codetabs.com/v1/proxy?quest=', wrappedJson: false }
+            ]
+        };
+
+        const connectionSettings = {
+            mode: 'auto', // 'auto' | 'direct' | 'proxy'
+            customProxy: '',
+            lastUsedRouteLabel: 'Trực tiếp (No-Referrer)'
         };
 
         // Lưu trữ dữ liệu từng dòng theo index (0, 1, 2...)
         let rowsData = [];
         // Bộ nhớ đệm kết quả theo MST đã tra cứu trong phiên làm việc
         const businessCache = new Map();
-        // Hàng đợi xử lý bất đồng bộ có kiểm soát
+        // Hàng đợi xử lý tuần tự có kiểm soát tốc độ
         const fetchQueue = [];
         const queuedRowIndices = new Set();
         let activeWorkers = 0;
+        let lastApiCallTimestamp = 0;
+        let currentNextAllowedTimestamp = 0;
+        let consecutiveBlockCount = 0;
+        let countdownIntervalId = null;
 
-        // Tham chiếu DOM
-        const sheetBody = document.getElementById('sheetBody');
-        const activeCellRef = document.getElementById('activeCellRef');
-        const formulaPreview = document.getElementById('formulaPreview');
+        const STORAGE_KEY = 'vietqr_mst_excel_rows_v1';
 
         // ==========================================
-        // 2. KHỞI TẠO & RENDER DÒNG BẢNG TÍNH
+        // 2. HÀM TIỆN ÍCH & CHUẨN HÓA DỮ LIỆU
         // ==========================================
+
+        /**
+         * Tạo cấu trúc dữ liệu rỗng cho một dòng mới
+         */
         function createEmptyRowState() {
             return {
                 mst: '',
@@ -451,539 +512,949 @@
                 internationalName: '',
                 shortName: '',
                 address: '',
-                status: 'idle', // idle | loading | success | error
-                note: ''
+                status: 'idle', // 'idle' | 'queued' | 'loading' | 'success' | 'not_found' | 'error'
+                note: '',
+                shortCode: '',
+                waitSeconds: 0
             };
         }
 
-        function appendRows(count) {
-            const startIndex = rowsData.length;
-            const fragment = document.createDocumentFragment();
-
-            for (let i = 0; i < count; i++) {
-                const rowIndex = startIndex + i;
-                rowsData.push(createEmptyRowState());
-
-                const tr = document.createElement('tr');
-                tr.dataset.rowIndex = rowIndex;
-
-                // Cột số thứ tự dòng
-                const tdNum = document.createElement('td');
-                tdNum.className = 'excel-row-num';
-                tdNum.textContent = rowIndex + 1;
-                tr.appendChild(tdNum);
-
-                // Cột A: MST (Cho phép nhập & dán)
-                const tdMst = document.createElement('td');
-                tdMst.className = 'cell-mst-wrapper';
-                const input = document.createElement('input');
-                input.type = 'text';
-                input.className = 'cell-mst-input';
-                input.dataset.row = rowIndex;
-                input.placeholder = rowIndex === 0 ? 'Nhập hoặc dán MST...' : '';
-                input.autocomplete = 'off';
-                input.spellcheck = false;
-
-                // Sự kiện trên ô nhập MST
-                input.addEventListener('focus', () => handleCellFocus(rowIndex, 'A', input.value));
-                input.addEventListener('input', (e) => {
-                    const val = e.target.value;
-                    rowsData[rowIndex].mst = val;
-                    formulaPreview.textContent = val || '(Trống)';
-                    if (!val.trim()) {
-                        resetRowOutput(rowIndex);
-                    }
-                });
-                input.addEventListener('blur', () => triggerRowLookup(rowIndex));
-                input.addEventListener('keydown', (e) => handleMstKeyDown(e, rowIndex));
-                input.addEventListener('paste', (e) => handleMstPaste(e, rowIndex));
-
-                tdMst.appendChild(input);
-                tr.appendChild(tdMst);
-
-                // Các cột kết quả B, C, D, E, F (Khóa chỉnh sửa - Read-only)
-                const readonlyCols = [
-                    { key: 'name', letter: 'B' },
-                    { key: 'internationalName', letter: 'C' },
-                    { key: 'shortName', letter: 'D' },
-                    { key: 'address', letter: 'E' },
-                    { key: 'note', letter: 'F' }
-                ];
-
-                readonlyCols.forEach(col => {
-                    const td = document.createElement('td');
-                    td.className = 'cell-readonly';
-                    td.dataset.col = col.key;
-                    td.addEventListener('click', () => {
-                        const text = rowsData[rowIndex][col.key] || '';
-                        handleCellFocus(rowIndex, col.letter, text);
-                    });
-                    tr.appendChild(td);
-                });
-
-                fragment.appendChild(tr);
-            }
-
-            sheetBody.appendChild(fragment);
-            document.getElementById('totalRowsLabel').textContent = rowsData.length;
+        /**
+         * Chuẩn hóa chuỗi Mã số thuế (loại bỏ khoảng trắng thừa, ký tự lạ)
+         */
+        function normalizeMst(raw) {
+            if (raw === null || raw === undefined) return '';
+            return String(raw).trim().replace(/\s+/g, '');
         }
 
-        function handleCellFocus(rowIndex, colLetter, value) {
-            activeCellRef.textContent = `${colLetter}${rowIndex + 1}`;
-            formulaPreview.textContent = value ? value : '(Ô trống)';
+        /**
+         * Kiểm tra định dạng MST Việt Nam cơ bản (10 số hoặc 10 số - 3 số chi nhánh)
+         */
+        function isValidMstFormat(mst) {
+            return /^[0-9]{10}(-[0-9]{3})?$/.test(mst);
         }
 
-        // ==========================================
-        // 3. XỬ LÝ BÀN PHÍM & DÁN DANH SÁCH (PASTE)
-        // ==========================================
-        function handleMstKeyDown(e, rowIndex) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                triggerRowLookup(rowIndex);
-                focusRowInput(rowIndex + 1);
-            } else if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                focusRowInput(rowIndex + 1);
-            } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                if (rowIndex > 0) focusRowInput(rowIndex - 1);
-            }
+        /**
+         * Escape HTML để hiển thị an toàn trong các ô bảng tính
+         */
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
 
-        function focusRowInput(targetIndex) {
-            if (targetIndex >= rowsData.length) {
-                appendRows(10);
-            }
-            const nextInput = sheetBody.querySelector(`input[data-row="${targetIndex}"]`);
-            if (nextInput) {
-                nextInput.focus();
-                nextInput.select();
+        /**
+         * Hiển thị thông báo nhanh (Toast) ở góc dưới phải
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const colors = {
+                success: 'bg-[#185c37] text-white border-emerald-400/40',
+                error: 'bg-rose-700 text-white border-rose-400/40',
+                warning: 'bg-amber-600 text-white border-amber-300/40',
+                info: 'bg-gray-800 text-white border-gray-600'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-3.5 py-2 rounded-md shadow-lg border text-xs font-medium flex items-center gap-2 transition-all duration-200 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 220);
+            }, 3400);
+        }
+
+        /**
+         * Lưu danh sách dòng hiện tại vào localStorage để chống mất dữ liệu khi tải lại trang
+         */
+        function saveRowsToLocalStorage() {
+            try {
+                const serializable = rowsData.map(r => ({
+                    mst: r.mst || '',
+                    name: r.name || '',
+                    internationalName: r.internationalName || '',
+                    shortName: r.shortName || '',
+                    address: r.address || '',
+                    status: (r.status === 'loading' || r.status === 'queued') ? 'idle' : (r.status || 'idle'),
+                    note: (r.status === 'loading' || r.status === 'queued') ? 'Chưa tra cứu xong (nhấn Tra cứu để tiếp tục)' : (r.note || ''),
+                    shortCode: r.shortCode || ''
+                }));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+            } catch (e) {
+                // Bỏ qua nếu trình duyệt chặn localStorage
             }
         }
 
         /**
-         * Xử lý dán danh sách nhiều dòng MST từ Excel / Notepad
+         * Khôi phục dữ liệu đã lưu từ localStorage (nếu có)
          */
-        function handleMstPaste(e, startRowIndex) {
-            const clipboardData = e.clipboardData || window.clipboardData;
+        function loadRowsFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed) || parsed.length === 0) return false;
+
+                rowsData = parsed.map(item => ({
+                    ...createEmptyRowState(),
+                    ...item
+                }));
+
+                // Đảm bảo tối thiểu 25 dòng hiển thị
+                while (rowsData.length < CONFIG.INITIAL_ROWS) {
+                    rowsData.push(createEmptyRowState());
+                }
+
+                // Nạp lại cache từ các dòng đã tra cứu thành công trước đó
+                rowsData.forEach(r => {
+                    const mst = normalizeMst(r.mst);
+                    if (mst && r.status === 'success' && r.name) {
+                        businessCache.set(mst, {
+                            status: 'success',
+                            name: r.name,
+                            internationalName: r.internationalName,
+                            shortName: r.shortName,
+                            address: r.address,
+                            note: r.note || 'Hợp lệ'
+                        });
+                    }
+                });
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // ==========================================
+        // 3. KHỞI TẠO & RENDER LƯỚI BẢNG TÍNH EXCEL
+        // ==========================================
+
+        /**
+         * Tạo phần tử <tr> cho một dòng cụ thể
+         */
+        function createRowElement(rowIndex) {
+            const tr = document.createElement('tr');
+            tr.dataset.rowIndex = String(rowIndex);
+
+            // Cột số thứ tự dòng (#)
+            const tdNum = document.createElement('td');
+            tdNum.className = 'excel-row-num';
+            tdNum.textContent = String(rowIndex + 1);
+            tr.appendChild(tdNum);
+
+            // Cột A: Ô nhập MST (duy nhất cột này được phép nhập)
+            const tdMst = document.createElement('td');
+            tdMst.className = 'cell-mst-wrapper';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'cell-mst-input';
+            input.dataset.rowIndex = String(rowIndex);
+            input.autocomplete = 'off';
+            input.spellcheck = false;
+            input.placeholder = rowIndex === 0 ? 'Nhập hoặc dán MST...' : '';
+            input.value = rowsData[rowIndex]?.mst || '';
+
+            // Sự kiện khi focus vào ô MST -> cập nhật thanh công thức (Formula Bar)
+            input.addEventListener('focus', () => {
+                updateFormulaBar(rowIndex, 'A');
+            });
+
+            // Sự kiện khi gõ MST trực tiếp
+            input.addEventListener('input', (e) => {
+                handleMstInputChange(rowIndex, e.target.value);
+            });
+
+            // Sự kiện nhấn Enter / Mũi tên lên xuống giống Excel
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    focusRowInput(rowIndex + 1);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (rowIndex > 0) focusRowInput(rowIndex - 1);
+                }
+            });
+
+            // Sự kiện dán hàng loạt (Ctrl+V) từ Excel / Notepad
+            input.addEventListener('paste', (e) => {
+                handleBulkPaste(e, rowIndex);
+            });
+
+            tdMst.appendChild(input);
+            tr.appendChild(tdMst);
+
+            // Các cột B, C, D, E, F: Khóa chỉnh sửa (Read-only)
+            const readonlyCols = ['B', 'C', 'D', 'E', 'F'];
+            readonlyCols.forEach((colLetter, idx) => {
+                const td = document.createElement('td');
+                td.className = 'cell-readonly';
+                td.dataset.col = colLetter;
+                td.tabIndex = 0;
+
+                // Hiển thị nội dung ô trên Formula Bar khi click chọn
+                td.addEventListener('click', () => {
+                    updateFormulaBar(rowIndex, colLetter);
+                    // Nếu đang ở cột F và dòng bị lỗi -> cho phép bấm trực tiếp để thử lại ngay
+                    if (colLetter === 'F' && rowsData[rowIndex]?.status === 'error') {
+                        const mst = normalizeMst(rowsData[rowIndex].mst);
+                        if (mst) {
+                            enqueueLookup(rowIndex, mst, 0);
+                            showToast(`Đang thử tra cứu lại MST ${mst}...`, 'info');
+                        }
+                    }
+                });
+
+                tr.appendChild(td);
+            });
+
+            return tr;
+        }
+
+        /**
+         * Render toàn bộ các dòng trong rowsData ra bảng
+         */
+        function renderAllRows() {
+            const tbody = document.getElementById('sheetBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            const fragment = document.createDocumentFragment();
+            for (let i = 0; i < rowsData.length; i++) {
+                const tr = createRowElement(i);
+                fragment.appendChild(tr);
+            }
+            tbody.appendChild(fragment);
+
+            for (let i = 0; i < rowsData.length; i++) {
+                renderRowCells(i);
+            }
+
+            document.getElementById('totalRowsLabel').textContent = String(rowsData.length);
+            updateStats();
+        }
+
+        /**
+         * Cập nhật hiển thị nội dung cho các cột kết quả (B -> F) của một dòng
+         */
+        function renderRowCells(rowIndex) {
+            const tbody = document.getElementById('sheetBody');
+            const tr = tbody?.children[rowIndex];
+            const row = rowsData[rowIndex];
+            if (!tr || !row) return;
+
+            const input = tr.querySelector('.cell-mst-input');
+            if (input && input.value !== (row.mst || '')) {
+                input.value = row.mst || '';
+            }
+
+            const tdB = tr.children[2]; // Tên doanh nghiệp
+            const tdC = tr.children[3]; // Tên quốc tế
+            const tdD = tr.children[4]; // Tên viết tắt
+            const tdE = tr.children[5]; // Địa chỉ
+            const tdF = tr.children[6]; // Trạng thái / Ghi chú
+
+            tdB.textContent = row.name || '';
+            tdB.title = row.name || '';
+
+            tdC.textContent = row.internationalName || '';
+            tdC.title = row.internationalName || '';
+
+            tdD.textContent = row.shortName || '';
+            tdD.title = row.shortName || '';
+
+            tdE.textContent = row.address || '';
+            tdE.title = row.address || '';
+
+            // Định dạng hiển thị cột trạng thái F ngắn gọn
+            tdF.title = row.detailNote || row.note || '';
+            if (row.status === 'loading') {
+                tdF.innerHTML = `<span class="inline-flex items-center gap-1.5 text-[#217346] font-semibold"><span class="spinner-sm"></span><span>Đang tra cứu</span></span>`;
+            } else if (row.status === 'queued') {
+                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-amber-700 font-medium"><span>⏳</span><span>Chờ lượt...</span></span>`;
+            } else if (row.status === 'success') {
+                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-700 font-semibold"><span>✓</span><span>Thành công</span></span>`;
+            } else if (row.status === 'not_found') {
+                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-orange-600 font-semibold"><span>⚠</span><span>Không tìm thấy mã số thuế</span></span>`;
+            } else if (row.status === 'error') {
+                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-rose-600 font-semibold underline decoration-dotted cursor-pointer" title="${escapeHtml(row.detailNote || 'Thất bại')} (Bấm để thử lại)"><span>✕</span><span>Thất bại</span></span>`;
+            } else {
+                tdF.textContent = row.note || '';
+            }
+        }
+
+        /**
+         * Thêm n dòng trống vào cuối bảng
+         */
+        function appendRows(count) {
+            const tbody = document.getElementById('sheetBody');
+            if (!tbody) return;
+            const startIdx = rowsData.length;
+            const fragment = document.createDocumentFragment();
+
+            for (let i = 0; i < count; i++) {
+                rowsData.push(createEmptyRowState());
+                const tr = createRowElement(startIdx + i);
+                fragment.appendChild(tr);
+            }
+            tbody.appendChild(fragment);
+            document.getElementById('totalRowsLabel').textContent = String(rowsData.length);
+            saveRowsToLocalStorage();
+        }
+
+        /**
+         * Di chuyển con trỏ nhập liệu tới ô MST ở dòng chỉ định (tự mở rộng bảng nếu cần)
+         */
+        function focusRowInput(targetRowIndex) {
+            if (targetRowIndex >= rowsData.length) {
+                appendRows(CONFIG.ADD_ROWS_STEP);
+            }
+            const tbody = document.getElementById('sheetBody');
+            const targetInput = tbody?.children[targetRowIndex]?.querySelector('.cell-mst-input');
+            if (targetInput) {
+                targetInput.focus();
+                targetInput.select();
+            }
+        }
+
+        /**
+         * Cập nhật thanh công thức (Formula Bar) phía trên bảng
+         */
+        function updateFormulaBar(rowIndex, colLetter) {
+            const refEl = document.getElementById('activeCellRef');
+            const previewEl = document.getElementById('formulaPreview');
+            const row = rowsData[rowIndex];
+            if (!refEl || !previewEl || !row) return;
+
+            refEl.textContent = `${colLetter}${rowIndex + 1}`;
+            const mapColValue = {
+                A: row.mst,
+                B: row.name,
+                C: row.internationalName,
+                D: row.shortName,
+                E: row.address,
+                F: row.note
+            };
+            const val = mapColValue[colLetter] || '';
+            previewEl.textContent = val || (colLetter === 'A'
+                ? 'Nhập hoặc dán (Ctrl+V) danh sách Mã số thuế vào cột A...'
+                : '(Ô kết quả tự động — không cho phép chỉnh sửa)');
+        }
+
+        // ==========================================
+        // 4. XỬ LÝ NHẬP & DÁN HÀNG LOẠT (PASTE)
+        // ==========================================
+
+        let inputDebounceTimers = new Map();
+
+        /**
+         * Xử lý khi người dùng nhập/sửa một ô MST
+         */
+        function handleMstInputChange(rowIndex, rawValue) {
+            const row = rowsData[rowIndex];
+            if (!row) return;
+
+            row.mst = rawValue;
+            updateFormulaBar(rowIndex, 'A');
+
+            if (inputDebounceTimers.has(rowIndex)) {
+                clearTimeout(inputDebounceTimers.get(rowIndex));
+            }
+
+            const mst = normalizeMst(rawValue);
+            if (!mst) {
+                Object.assign(row, createEmptyRowState());
+                renderRowCells(rowIndex);
+                updateStats();
+                saveRowsToLocalStorage();
+                return;
+            }
+
+            // Đợi 550ms sau khi ngừng gõ rồi mới đưa vào hàng đợi tra cứu
+            const timer = setTimeout(() => {
+                triggerRowLookup(rowIndex);
+            }, 550);
+            inputDebounceTimers.set(rowIndex, timer);
+        }
+
+        /**
+         * Xử lý dán danh sách nhiều MST từ Excel / Clipboard vào bảng
+         */
+        function handleBulkPaste(event, startRowIndex) {
+            const clipboardData = event.clipboardData || window.clipboardData;
             if (!clipboardData) return;
 
             const pastedText = clipboardData.getData('text');
             if (!pastedText) return;
 
-            // Tách theo dòng (\r\n, \n, \r)
-            const rawLines = pastedText.split(/\r?\n|\r/);
-            // Lọc bỏ các dòng trống ở cuối nếu có (thường gặp khi copy từ Excel)
-            while (rawLines.length > 0 && rawLines[rawLines.length - 1].trim() === '') {
-                rawLines.pop();
-            }
+            // Tách theo dòng, nếu dán nhiều cột từ Excel thì lấy cột đầu tiên
+            const lines = pastedText
+                .replace(/\r\n/g, '\n')
+                .replace(/\r/g, '\n')
+                .split('\n')
+                .map(line => line.split('\t')[0].trim())
+                .filter(item => item.length > 0);
 
-            // Nếu chỉ dán 1 dòng đơn lẻ và không có tab, để trình duyệt dán bình thường rồi tra cứu
-            if (rawLines.length <= 1 && !pastedText.includes('\t')) {
-                setTimeout(() => {
-                    const input = sheetBody.querySelector(`input[data-row="${startRowIndex}"]`);
-                    if (input) {
-                        rowsData[startRowIndex].mst = input.value;
-                        triggerRowLookup(startRowIndex);
-                    }
-                }, 10);
-                return;
-            }
+            // Nếu chỉ dán 1 giá trị đơn trên 1 dòng thì để hành vi dán mặc định xử lý
+            if (lines.length <= 1) return;
 
-            // Chặn hành vi dán mặc định để phân bổ xuống nhiều dòng
-            e.preventDefault();
+            event.preventDefault();
 
-            // Lấy cột đầu tiên nếu người dùng lỡ copy nhiều cột từ Excel
-            const mstList = rawLines.map(line => line.split('\t')[0].trim());
-
-            // Tự động mở rộng thêm dòng nếu danh sách dài hơn số dòng hiện tại
-            const requiredTotalRows = startRowIndex + mstList.length;
+            // Tự động mở rộng số dòng nếu danh sách dán vượt quá số dòng hiện tại
+            const requiredTotalRows = startRowIndex + lines.length;
             if (requiredTotalRows > rowsData.length) {
-                const extraNeeded = requiredTotalRows - rowsData.length + 5;
-                appendRows(extraNeeded);
+                appendRows(requiredTotalRows - rowsData.length + 10);
             }
 
-            let validCount = 0;
-            mstList.forEach((rawMst, offset) => {
+            let queuedCount = 0;
+            let cachedCount = 0;
+
+            lines.forEach((rawMst, offset) => {
                 const targetIdx = startRowIndex + offset;
-                const input = sheetBody.querySelector(`input[data-row="${targetIdx}"]`);
-                if (input) {
-                    input.value = rawMst;
-                    rowsData[targetIdx].mst = rawMst;
-                    if (rawMst) {
-                        validCount++;
-                        triggerRowLookup(targetIdx);
-                    } else {
-                        resetRowOutput(targetIdx);
-                    }
+                const row = rowsData[targetIdx];
+                if (!row) return;
+
+                Object.assign(row, createEmptyRowState());
+                row.mst = rawMst;
+
+                const cleanMst = normalizeMst(rawMst);
+                if (!isValidMstFormat(cleanMst)) {
+                    row.status = 'error';
+                    row.note = 'Thất bại';
+                    row.detailNote = 'MST không đúng định dạng (10 hoặc 13 số)';
+                    renderRowCells(targetIdx);
+                } else if (businessCache.has(cleanMst)) {
+                    applyResultToRow(targetIdx, businessCache.get(cleanMst), true);
+                    cachedCount++;
+                } else {
+                    enqueueLookup(targetIdx, cleanMst, 0);
+                    queuedCount++;
                 }
             });
 
-            if (validCount > 0) {
-                showToast(`Đã dán ${validCount} MST và tự động đưa vào hàng đợi tra cứu.`, 'info');
-            }
+            updateStats();
+            saveRowsToLocalStorage();
+            showToast(
+                `Đã dán ${lines.length} MST` +
+                (cachedCount > 0 ? ` (${cachedCount} từ cache` : '') +
+                (queuedCount > 0 ? `${cachedCount > 0 ? ', ' : ' ('}${queuedCount} vào hàng đợi)` : (cachedCount > 0 ? ')' : '')),
+                'success'
+            );
         }
 
-        // ==========================================
-        // 4. HÀNG ĐỢI TRA CỨU API & CACHE
-        // ==========================================
-        function normalizeMst(raw) {
-            // Loại bỏ khoảng trắng thừa nhưng giữ dấu gạch ngang cho chi nhánh (VD: 0313355240-001)
-            return (raw || '').trim().replace(/\s+/g, '');
-        }
-
-        function isValidMstFormat(mst) {
-            // MST Việt Nam chuẩn gồm 10 chữ số hoặc 10 chữ số + '-' + 3 chữ số chi nhánh
-            return /^\d{10}(-\d{3})?$/.test(mst);
-        }
-
-        function resetRowOutput(rowIndex) {
-            const row = rowsData[rowIndex];
-            row.name = '';
-            row.internationalName = '';
-            row.shortName = '';
-            row.address = '';
-            row.status = 'idle';
-            row.note = '';
-            renderRowCells(rowIndex);
-            updateStatistics();
-        }
-
-        function triggerRowLookup(rowIndex, forceRefresh = false) {
+        /**
+         * Kích hoạt kiểm tra & đưa 1 dòng vào hàng đợi tra cứu
+         */
+        function triggerRowLookup(rowIndex) {
             const row = rowsData[rowIndex];
             if (!row) return;
 
-            const cleanMst = normalizeMst(row.mst);
-            // Cập nhật lại ô input nếu có khoảng trắng thừa
-            const input = sheetBody.querySelector(`input[data-row="${rowIndex}"]`);
-            if (input && input.value !== cleanMst) {
-                input.value = cleanMst;
-                row.mst = cleanMst;
-            }
-
-            if (!cleanMst) {
-                resetRowOutput(rowIndex);
+            const mst = normalizeMst(row.mst);
+            if (!mst) {
+                Object.assign(row, createEmptyRowState());
+                renderRowCells(rowIndex);
+                updateStats();
+                saveRowsToLocalStorage();
                 return;
             }
 
-            // Kiểm tra định dạng MST trước khi gọi API
-            if (!isValidMstFormat(cleanMst)) {
+            if (!isValidMstFormat(mst)) {
                 row.name = '';
                 row.internationalName = '';
                 row.shortName = '';
                 row.address = '';
                 row.status = 'error';
-                row.note = 'MST không đúng định dạng (10 hoặc 13 số)';
+                row.note = 'Thất bại';
+                row.detailNote = 'MST không hợp lệ (cần 10 số hoặc 10-3 số)';
                 renderRowCells(rowIndex);
-                updateStatistics();
+                updateStats();
+                saveRowsToLocalStorage();
                 return;
             }
 
-            // Kiểm tra Cache trong phiên làm việc
-            if (!forceRefresh && businessCache.has(cleanMst)) {
-                const cached = businessCache.get(cleanMst);
-                applyLookupResult(rowIndex, cached);
+            if (businessCache.has(mst)) {
+                applyResultToRow(rowIndex, businessCache.get(mst), true);
                 return;
             }
 
-            // Đánh dấu trạng thái đang chờ / đang tải
-            row.status = 'loading';
-            row.note = 'Đang tra cứu...';
+            enqueueLookup(rowIndex, mst, 0);
+        }
+
+        // ==========================================
+        // 5. GỌI API VIETQR & XỬ LÝ PROXY / LỖI
+        // ==========================================
+
+        /**
+         * Phân tích mã lỗi HTTP thành thông báo dễ hiểu
+         */
+        function parseHttpStatusError(status) {
+            if (status === 429) return { message: 'HTTP 429: Quá giới hạn truy vấn (Rate Limit)', shortCode: '429', retryable: true };
+            if (status === 403) return { message: 'HTTP 403: Bị từ chối truy cập / chặn IP', shortCode: '403', retryable: false };
+            if (status === 404) return { message: 'HTTP 404: Không tìm thấy đường dẫn API', shortCode: '404', retryable: false };
+            if (status >= 500) return { message: `HTTP ${status}: Máy chủ tạm thời quá tải`, shortCode: String(status), retryable: true };
+            return { message: `Lỗi HTTP ${status}`, shortCode: String(status), retryable: false };
+        }
+
+        /**
+         * Thực hiện fetch có giới hạn thời gian (timeout)
+         */
+        async function fetchWithTimeout(url, options = {}, timeoutMs = CONFIG.REQUEST_TIMEOUT_MS) {
+            const controller = new AbortController();
+            const timerId = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const response = await fetch(url, {
+                    ...options,
+                    signal: controller.signal
+                });
+                return response;
+            } finally {
+                clearTimeout(timerId);
+            }
+        }
+
+        /**
+         * Gọi API VietQR theo chế độ kết nối đã chọn (Trực tiếp / Tự động / Proxy)
+         */
+        async function fetchBusinessInfo(mst) {
+            const targetUrl = `${CONFIG.API_BASE}${encodeURIComponent(mst)}`;
+            const routes = [];
+
+            if (connectionSettings.mode === 'direct' || connectionSettings.mode === 'auto') {
+                routes.push({
+                    type: 'direct',
+                    label: 'Trực tiếp VietQR',
+                    url: targetUrl,
+                    wrappedJson: false
+                });
+            }
+
+            if (connectionSettings.mode === 'proxy' || connectionSettings.mode === 'auto') {
+                if (connectionSettings.customProxy) {
+                    const prefix = connectionSettings.customProxy;
+                    const proxyUrl = prefix.endsWith('=') || prefix.endsWith('?') || prefix.endsWith('/')
+                        ? `${prefix}${encodeURIComponent(targetUrl)}`
+                        : `${prefix}${targetUrl}`;
+                    routes.push({
+                        type: 'proxy',
+                        label: 'Proxy tùy chỉnh',
+                        url: proxyUrl,
+                        wrappedJson: false
+                    });
+                }
+                CONFIG.DEFAULT_PROXIES.forEach(p => {
+                    routes.push({
+                        type: 'proxy',
+                        label: p.label,
+                        url: `${p.prefix}${encodeURIComponent(targetUrl)}`,
+                        wrappedJson: p.wrappedJson
+                    });
+                });
+            }
+
+            let lastErrorResult = {
+                status: 'error',
+                note: 'Lỗi mạng hoặc bị chặn truy cập',
+                shortCode: 'CORS/NET',
+                retryable: true
+            };
+
+            for (const route of routes) {
+                try {
+                    const response = await fetchWithTimeout(route.url, {
+                        method: 'GET',
+                        mode: 'cors',
+                        credentials: 'omit',
+                        referrerPolicy: 'no-referrer',
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    });
+
+                    if (!response.ok) {
+                        const parsedErr = parseHttpStatusError(response.status);
+                        lastErrorResult = {
+                            status: 'error',
+                            note: `${route.label}: ${parsedErr.message}`,
+                            shortCode: parsedErr.shortCode,
+                            retryable: parsedErr.retryable
+                        };
+                        continue;
+                    }
+
+                    let payload = await response.json();
+                    if (route.wrappedJson && payload && typeof payload.contents === 'string') {
+                        payload = JSON.parse(payload.contents);
+                    }
+
+                    connectionSettings.lastUsedRouteLabel = route.label;
+                    updateActiveRouteDisplay();
+
+                    // Phân tích dữ liệu chuẩn của VietQR Business API
+                    if (payload && payload.code === '00' && payload.data) {
+                        const d = payload.data;
+                        return {
+                            status: 'success',
+                            name: d.name || '',
+                            internationalName: d.internationalName || '',
+                            shortName: d.shortName || '',
+                            address: d.address || '',
+                            note: 'Thành công',
+                            detailNote: `Thành công (${route.type === 'direct' ? 'Trực tiếp' : 'Proxy'})`,
+                            shortCode: 'OK',
+                            retryable: false
+                        };
+                    } else {
+                        return {
+                            status: 'not_found',
+                            name: '',
+                            internationalName: '',
+                            shortName: '',
+                            address: '',
+                            note: 'Không tìm thấy mã số thuế',
+                            detailNote: payload?.desc || 'Không tìm thấy mã số thuế',
+                            shortCode: payload?.code || 'NOT_FOUND',
+                            retryable: false
+                        };
+                    }
+                } catch (err) {
+                    const isTimeout = err && err.name === 'AbortError';
+                    lastErrorResult = {
+                        status: 'error',
+                        note: 'Thất bại',
+                        detailNote: isTimeout
+                            ? `${route.label}: Quá thời gian chờ (${CONFIG.REQUEST_TIMEOUT_MS / 1000}s)`
+                            : `${route.label}: Lỗi kết nối / bị chặn CORS`,
+                        shortCode: isTimeout ? 'TIMEOUT' : 'PROXY_ERR',
+                        retryable: true
+                    };
+                }
+            }
+
+            return {
+                ...lastErrorResult,
+                detailNote: lastErrorResult.detailNote || lastErrorResult.note,
+                note: 'Thất bại'
+            };
+        }
+
+        /**
+         * Áp dụng kết quả tra cứu lên dòng dữ liệu và cập nhật giao diện
+         */
+        function applyResultToRow(rowIndex, result, fromCache = false) {
+            const row = rowsData[rowIndex];
+            if (!row) return;
+
+            row.name = result.name || '';
+            row.internationalName = result.internationalName || '';
+            row.shortName = result.shortName || '';
+            row.address = result.address || '';
+            row.status = result.status || 'error';
+            row.shortCode = result.shortCode || '';
+            if (row.status === 'success') {
+                row.note = 'Thành công';
+            } else if (row.status === 'not_found') {
+                row.note = 'Không tìm thấy mã số thuế';
+            } else {
+                row.note = 'Thất bại';
+            }
+            row.detailNote = result.detailNote || row.note;
+
             renderRowCells(rowIndex);
-            updateStatistics();
+            updateStats();
+            saveRowsToLocalStorage();
+        }
 
-            // Đưa vào hàng đợi nếu chưa có
-            if (!queuedRowIndices.has(rowIndex)) {
-                queuedRowIndices.add(rowIndex);
-                fetchQueue.push({ rowIndex, mst: cleanMst, forceRefresh });
+        // ==========================================
+        // 6. HÀNG ĐỢI TUẦN TỰ & GIÃN CÁCH CHỐNG CHẶN
+        // ==========================================
+
+        /**
+         * Đưa một dòng MST vào hàng đợi tra cứu tuần tự từ trên xuống dưới
+         */
+        function enqueueLookup(rowIndex, mst, retryAttempt = 0) {
+            const row = rowsData[rowIndex];
+            if (!row) return;
+
+            if (queuedRowIndices.has(rowIndex)) {
+                return;
+            }
+
+            queuedRowIndices.add(rowIndex);
+            row.status = 'queued';
+            row.note = 'Chờ lượt...';
+            row.detailNote = retryAttempt > 0
+                ? `Đang chờ thử lại (lần ${retryAttempt})...`
+                : 'Đang chờ trong hàng đợi...';
+            renderRowCells(rowIndex);
+
+            fetchQueue.push({
+                rowIndex,
+                mst,
+                retryAttempt
+            });
+
+            // Luôn sắp xếp hàng đợi theo thứ tự dòng từ trên xuống dưới (rowIndex tăng dần)
+            fetchQueue.sort((a, b) => a.rowIndex - b.rowIndex);
+
+            refreshQueueWaitTimes();
+            updateQueueIndicator();
+            ensureCountdownTimer();
+            processQueue();
+        }
+
+        /**
+         * Cập nhật thời gian chờ ước tính (giây) cho từng dòng đang xếp hàng
+         */
+        function refreshQueueWaitTimes() {
+            const now = Date.now();
+            const baseWaitMs = Math.max(0, currentNextAllowedTimestamp - now);
+            const stepSec = Math.round(CONFIG.REQUEST_DELAY_MS / 1000);
+
+            fetchQueue.forEach((task, idx) => {
+                const row = rowsData[task.rowIndex];
+                if (!row || row.status !== 'queued') return;
+                const estSec = Math.max(1, Math.ceil(baseWaitMs / 1000) + idx * stepSec);
+                row.waitSeconds = estSec;
+                row.note = 'Chờ lượt...';
+                row.detailNote = task.retryAttempt > 0
+                    ? `Đang chờ thử lại (${estSec}s)...`
+                    : `Đang chờ (${estSec}s)...`;
+                renderRowCells(task.rowIndex);
+            });
+        }
+
+        /**
+         * Bộ đếm ngược cập nhật giao diện mỗi giây khi hàng đợi đang chạy
+         */
+        function ensureCountdownTimer() {
+            if (countdownIntervalId !== null) return;
+            countdownIntervalId = setInterval(() => {
+                if (fetchQueue.length === 0 && activeWorkers === 0) {
+                    clearInterval(countdownIntervalId);
+                    countdownIntervalId = null;
+                    return;
+                }
+                refreshQueueWaitTimes();
+            }, 1000);
+        }
+
+        /**
+         * Bộ xử lý hàng đợi tuần tự (tối đa 1 luồng, giãn cách theo cấu hình + jitter + cooldown)
+         */
+        async function processQueue() {
+            if (activeWorkers >= CONFIG.MAX_CONCURRENT_REQUESTS) return;
+            if (fetchQueue.length === 0) {
+                updateQueueIndicator();
+                return;
+            }
+
+            activeWorkers++;
+            const task = fetchQueue.shift();
+            const { rowIndex, mst, retryAttempt } = task;
+
+            try {
+                // Đảm bảo khoảng cách tối thiểu giữa các lượt gọi API
+                const now = Date.now();
+                const jitter = Math.floor(Math.random() * CONFIG.JITTER_MAX_MS);
+                const earliestStart = Math.max(currentNextAllowedTimestamp, lastApiCallTimestamp + CONFIG.REQUEST_DELAY_MS);
+                const waitMs = Math.max(0, earliestStart - now) + (lastApiCallTimestamp > 0 ? jitter : 0);
+
+                if (waitMs > 0) {
+                    currentNextAllowedTimestamp = Date.now() + waitMs;
+                    refreshQueueWaitTimes();
+                    await new Promise(resolve => setTimeout(resolve, waitMs));
+                }
+
+                // Kiểm tra lại xem người dùng có xóa hoặc sửa MST trong lúc chờ không
+                const currentRow = rowsData[rowIndex];
+                if (!currentRow || normalizeMst(currentRow.mst) !== mst) {
+                    queuedRowIndices.delete(rowIndex);
+                    return;
+                }
+
+                currentRow.status = 'loading';
+            currentRow.note = 'Đang tra cứu';
+            currentRow.detailNote = retryAttempt > 0
+                    ? `Đang thử lại (lần ${retryAttempt}/${CONFIG.MAX_AUTO_RETRIES})...`
+                    : 'Đang tra cứu...';
+                renderRowCells(rowIndex);
+                updateQueueIndicator();
+
+                lastApiCallTimestamp = Date.now();
+                currentNextAllowedTimestamp = lastApiCallTimestamp + CONFIG.REQUEST_DELAY_MS;
+
+                const result = await fetchBusinessInfo(mst);
+                queuedRowIndices.delete(rowIndex);
+
+                // Kiểm tra lại lần nữa sau khi API trả về
+                if (normalizeMst(rowsData[rowIndex]?.mst) !== mst) {
+                    return;
+                }
+
+                if (result.status === 'success' || result.status === 'not_found') {
+                    consecutiveBlockCount = 0;
+                    businessCache.set(mst, result);
+                    applyResultToRow(rowIndex, result, false);
+                } else {
+                    consecutiveBlockCount++;
+                    // Tự động thử lại nếu lỗi tạm thời và chưa vượt quá số lần retry
+                    if (result.retryable && retryAttempt < CONFIG.MAX_AUTO_RETRIES) {
+                        if (consecutiveBlockCount >= 2) {
+                            currentNextAllowedTimestamp = Date.now() + CONFIG.COOLDOWN_ON_BLOCK_MS;
+                            showToast(`Phát hiện giới hạn truy vấn, tạm nghỉ ${CONFIG.COOLDOWN_ON_BLOCK_MS / 1000}s để tránh bị chặn...`, 'warning');
+                        }
+                        enqueueLookup(rowIndex, mst, retryAttempt + 1);
+                    } else {
+                        applyResultToRow(rowIndex, result, false);
+                    }
+                }
+            } catch (unexpectedErr) {
+                queuedRowIndices.delete(rowIndex);
+                applyResultToRow(rowIndex, {
+                    status: 'error',
+                    note: 'Thất bại',
+                    detailNote: 'Lỗi xử lý nội bộ khi tra cứu',
+                    shortCode: 'ERR'
+                }, false);
+            } finally {
+                activeWorkers--;
+                refreshQueueWaitTimes();
+                updateQueueIndicator();
+                updateStats();
                 processQueue();
             }
         }
 
-        async function processQueue() {
-            while (activeWorkers < CONFIG.MAX_CONCURRENT_REQUESTS && fetchQueue.length > 0) {
-                const task = fetchQueue.shift();
-                queuedRowIndices.delete(task.rowIndex);
+        // ==========================================
+        // 7. CẬP NHẬT THỐNG KÊ & THANH TRẠNG THÁI
+        // ==========================================
 
-                // Kiểm tra lại xem người dùng có vừa sửa/xóa ô này trong lúc chờ không
-                const currentMst = normalizeMst(rowsData[task.rowIndex]?.mst);
-                if (!currentMst || currentMst !== task.mst) {
-                    continue;
-                }
-
-                // Nếu trong lúc chờ hàng đợi, một dòng khác trùng MST đã tải xong vào cache
-                if (!task.forceRefresh && businessCache.has(task.mst)) {
-                    applyLookupResult(task.rowIndex, businessCache.get(task.mst));
-                    continue;
-                }
-
-                activeWorkers++;
-                updateQueueIndicator();
-
-                fetchBusinessInfo(task.mst)
-                    .then(result => {
-                        businessCache.set(task.mst, result);
-                        document.getElementById('cacheCountLabel').textContent = businessCache.size;
-                        // Áp dụng cho tất cả các dòng đang chứa cùng MST này
-                        rowsData.forEach((r, idx) => {
-                            if (normalizeMst(r.mst) === task.mst) {
-                                applyLookupResult(idx, result);
-                            }
-                        });
-                    })
-                    .finally(async () => {
-                        // Delay nhẹ để tránh spam API quá nhanh
-                        await new Promise(resolve => setTimeout(resolve, CONFIG.REQUEST_DELAY_MS));
-                        activeWorkers--;
-                        updateQueueIndicator();
-                        processQueue();
-                    });
-            }
-        }
-
-        async function fetchBusinessInfo(mst) {
-            try {
-                const response = await fetch(`${CONFIG.API_BASE}${encodeURIComponent(mst)}`, {
-                    method: 'GET',
-                    headers: { 'Accept': 'application/json' }
-                });
-
-                if (!response.ok) {
-                    if (response.status === 429) {
-                        return {
-                            status: 'error',
-                            note: 'Quá giới hạn truy vấn (429) - Thử lại sau'
-                        };
-                    }
-                    return {
-                        status: 'error',
-                        note: `Lỗi kết nối API (HTTP ${response.status})`
-                    };
-                }
-
-                const json = await response.json();
-
-                // VietQR trả về code === "00" và object data khi tìm thấy
-                if (json && json.code === '00' && json.data) {
-                    return {
-                        status: 'success',
-                        name: json.data.name || '',
-                        internationalName: json.data.internationalName || '',
-                        shortName: json.data.shortName || '',
-                        address: json.data.address || '',
-                        note: 'Thành công'
-                    };
-                } else {
-                    return {
-                        status: 'error',
-                        note: json?.desc || 'Không tìm thấy thông tin MST'
-                    };
-                }
-            } catch (err) {
-                return {
-                    status: 'error',
-                    note: 'Lỗi mạng hoặc bị chặn truy cập'
-                };
-            }
-        }
-
-        function applyLookupResult(rowIndex, result) {
-            const row = rowsData[rowIndex];
-            if (!row) return;
-
-            if (result.status === 'success') {
-                row.status = 'success';
-                row.name = result.name;
-                row.internationalName = result.internationalName;
-                row.shortName = result.shortName;
-                row.address = result.address;
-                row.note = result.note;
-            } else {
-                row.status = 'error';
-                row.name = '';
-                row.internationalName = '';
-                row.shortName = '';
-                row.address = '';
-                row.note = result.note;
-            }
-
-            renderRowCells(rowIndex);
-            updateStatistics();
-        }
-
-        /**
-         * Cập nhật giao diện các ô kết quả (B -> F) của một dòng
-         */
-        function renderRowCells(rowIndex) {
-            const tr = sheetBody.querySelector(`tr[data-row-index="${rowIndex}"]`);
-            if (!tr) return;
-
-            const row = rowsData[rowIndex];
-            const tdName = tr.querySelector('td[data-col="name"]');
-            const tdIntl = tr.querySelector('td[data-col="internationalName"]');
-            const tdShort = tr.querySelector('td[data-col="shortName"]');
-            const tdAddr = tr.querySelector('td[data-col="address"]');
-            const tdNote = tr.querySelector('td[data-col="note"]');
-
-            tdName.textContent = row.name;
-            tdName.title = row.name;
-
-            tdIntl.textContent = row.internationalName;
-            tdIntl.title = row.internationalName;
-
-            tdShort.textContent = row.shortName;
-            tdShort.title = row.shortName;
-
-            tdAddr.textContent = row.address;
-            tdAddr.title = row.address;
-
-            // Render cột Trạng thái / Ghi chú (F) trực quan
-            tdNote.innerHTML = '';
-            tdNote.title = row.note;
-
-            if (row.status === 'loading') {
-                tdNote.innerHTML = `
-                    <span class="inline-flex items-center gap-1.5 text-[#217346] font-medium">
-                        <span class="spinner-sm"></span>
-                        <span>Đang tải...</span>
-                    </span>
-                `;
-            } else if (row.status === 'success') {
-                tdNote.innerHTML = `
-                    <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                        <span>Thành công</span>
-                    </span>
-                `;
-            } else if (row.status === 'error') {
-                tdNote.innerHTML = `
-                    <span class="inline-flex items-center gap-1 text-rose-600 font-medium">
-                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="12" y1="8" x2="12" y2="12"></line>
-                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                        </svg>
-                        <span>${escapeHtml(row.note)}</span>
-                    </span>
-                `;
-            }
-        }
-
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        function updateStatistics() {
+        function updateStats() {
             let total = 0;
             let success = 0;
             let error = 0;
 
             rowsData.forEach(r => {
-                if (r.mst && r.mst.trim() !== '') {
+                if (normalizeMst(r.mst)) {
                     total++;
                     if (r.status === 'success') success++;
-                    else if (r.status === 'error') error++;
+                    else if (r.status === 'error' || r.status === 'not_found') error++;
                 }
             });
 
-            document.getElementById('statTotal').textContent = total;
-            document.getElementById('statSuccess').textContent = success;
-            document.getElementById('statError').textContent = error;
+            document.getElementById('statTotal').textContent = String(total);
+            document.getElementById('statSuccess').textContent = String(success);
+            document.getElementById('statError').textContent = String(error);
+            document.getElementById('cacheCountLabel').textContent = String(businessCache.size);
         }
 
         function updateQueueIndicator() {
             const badge = document.getElementById('queueBadge');
-            const text = document.getElementById('queueText');
-            const pending = activeWorkers + fetchQueue.length;
+            const queueText = document.getElementById('queueText');
+            const footerStatus = document.getElementById('footerStatusText');
+            const delaySec = CONFIG.REQUEST_DELAY_MS / 1000;
+            const pendingTotal = fetchQueue.length + activeWorkers;
 
-            if (pending > 0) {
+            if (pendingTotal > 0) {
                 badge.classList.remove('hidden');
                 badge.classList.add('inline-flex');
-                text.textContent = `Đang tra cứu (${pending})...`;
+                queueText.textContent = `Đang tra cứu: còn ${pendingTotal} MST (cách ${delaySec}s/dòng)`;
+                footerStatus.textContent = `● Đang xử lý hàng đợi (${pendingTotal} MST còn lại • giãn cách ${delaySec}s/dòng)`;
+                footerStatus.className = 'font-medium text-amber-700';
             } else {
                 badge.classList.add('hidden');
                 badge.classList.remove('inline-flex');
+                footerStatus.textContent = `● Sẵn sàng (Độ trễ API: ${delaySec}s/dòng)`;
+                footerStatus.className = 'font-medium text-[#217346]';
             }
         }
 
+        function updateActiveRouteDisplay() {
+            const badge = document.getElementById('activeRouteBadge');
+            if (!badge) return;
+            const modeLabels = {
+                auto: 'Tự động',
+                direct: 'Trực tiếp VietQR',
+                proxy: 'Chỉ Proxy CORS'
+            };
+            badge.textContent = `Chế độ: ${modeLabels[connectionSettings.mode] || 'Tự động'} (${connectionSettings.lastUsedRouteLabel})`;
+        }
+
         // ==========================================
-        // 5. CHỨC NĂNG EXPORT XLSX & COPY TABLE
+        // 8. SAO CHÉP BẢNG (TSV) & XUẤT EXCEL (.XLSX)
         // ==========================================
-        function getPopulatedRows() {
-            return rowsData.filter(r => r.mst && r.mst.trim() !== '');
+
+        /**
+         * Lấy danh sách các dòng có nhập MST để xuất dữ liệu
+         */
+        function getExportableRows() {
+            return rowsData.filter(r => normalizeMst(r.mst).length > 0);
         }
 
         /**
-         * Copy toàn bộ bảng dạng TSV chuẩn để dán vào Excel / Google Sheets
+         * Copy toàn bộ bảng (gồm tiêu đề + các dòng có dữ liệu) dạng TSV để dán thẳng vào Excel
          */
         function copyTableToClipboard() {
-            const populated = getPopulatedRows();
-            if (populated.length === 0) {
-                showToast('Chưa có dữ liệu MST nào để sao chép!', 'warning');
+            const validRows = getExportableRows();
+            if (validRows.length === 0) {
+                showToast('Chưa có dữ liệu MST nào để sao chép.', 'warning');
                 return;
             }
 
-            const headers = [
-                'MST',
-                'Tên doanh nghiệp',
-                'Tên quốc tế',
-                'Tên viết tắt',
-                'Địa chỉ',
-                'Trạng thái / Ghi chú'
+            const headers = ['MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái / Ghi chú'];
+            const sanitizeTsv = (val) => String(val || '').replace(/[\t\r\n]+/g, ' ').trim();
+
+            const tsvLines = [
+                headers.join('\t'),
+                ...validRows.map(r => [
+                    sanitizeTsv(r.mst),
+                    sanitizeTsv(r.name),
+                    sanitizeTsv(r.internationalName),
+                    sanitizeTsv(r.shortName),
+                    sanitizeTsv(r.address),
+                    sanitizeTsv(r.note)
+                ].join('\t'))
             ];
 
-            // Làm sạch ký tự xuống dòng hoặc tab bên trong dữ liệu để không làm vỡ cột khi dán sang Excel
-            const sanitizeCell = (val) => String(val || '').replace(/[\t\r\n]+/g, ' ').trim();
+            const tsvContent = tsvLines.join('\n');
 
-            const lines = [headers.join('\t')];
-            populated.forEach(row => {
-                lines.push([
-                    sanitizeCell(row.mst),
-                    sanitizeCell(row.name),
-                    sanitizeCell(row.internationalName),
-                    sanitizeCell(row.shortName),
-                    sanitizeCell(row.address),
-                    sanitizeCell(row.note)
-                ].join('\t'));
-            });
-
-            const tsvContent = lines.join('\n');
-
-            // Dùng textarea tạm + document.execCommand('copy') đảm bảo hoạt động ổn định trong mọi môi trường iframe
-            const tempTextarea = document.createElement('textarea');
-            tempTextarea.value = tsvContent;
-            tempTextarea.style.position = 'fixed';
-            tempTextarea.style.left = '-9999px';
-            document.body.appendChild(tempTextarea);
-            tempTextarea.select();
+            // Dùng textarea ẩn + document.execCommand('copy') để hoạt động ổn định cả trong iframe
+            const textarea = document.createElement('textarea');
+            textarea.value = tsvContent;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
 
             try {
-                const successful = document.execCommand('copy');
-                if (successful) {
-                    showToast(`Đã sao chép ${populated.length} dòng dữ liệu! Nhấn Ctrl+V trong Excel để dán.`, 'success');
+                const ok = document.execCommand('copy');
+                if (ok) {
+                    showToast(`Đã sao chép ${validRows.length} dòng vào bộ nhớ tạm (dán trực tiếp vào Excel).`, 'success');
                 } else {
-                    showToast('Không thể sao chép vào khay nhớ tạm.', 'error');
+                    showToast('Không thể sao chép tự động, vui lòng thử lại.', 'error');
                 }
             } catch (err) {
                 showToast('Lỗi khi sao chép dữ liệu.', 'error');
             } finally {
-                document.body.removeChild(tempTextarea);
+                document.body.removeChild(textarea);
             }
         }
 
         /**
-         * Xuất file Excel (.xlsx) sử dụng SheetJS
+         * Xuất tệp Microsoft Excel (.xlsx) thông qua thư viện SheetJS
          */
         function exportToXlsx() {
-            const populated = getPopulatedRows();
-            if (populated.length === 0) {
-                showToast('Chưa có dữ liệu MST nào để xuất file Excel!', 'warning');
+            const validRows = getExportableRows();
+            if (validRows.length === 0) {
+                showToast('Chưa có dữ liệu MST nào để xuất Excel.', 'warning');
                 return;
             }
 
@@ -993,178 +1464,163 @@
             }
 
             const worksheetData = [
-                ['STT', 'MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái / Ghi chú']
+                ['MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái / Ghi chú'],
+                ...validRows.map(r => [
+                    normalizeMst(r.mst),
+                    r.name || '',
+                    r.internationalName || '',
+                    r.shortName || '',
+                    r.address || '',
+                    r.note || ''
+                ])
             ];
 
-            populated.forEach((row, index) => {
-                worksheetData.push([
-                    index + 1,
-                    row.mst,
-                    row.name,
-                    row.internationalName,
-                    row.shortName,
-                    row.address,
-                    row.note
-                ]);
-            });
-
-            const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
-
-            // Tự động căn chỉnh độ rộng cột cơ bản dựa trên độ dài nội dung
-            const colWidths = [
-                { wch: 6 },  // STT
+            const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+            ws['!cols'] = [
                 { wch: 16 }, // MST
-                { wch: 45 }, // Tên doanh nghiệp
-                { wch: 40 }, // Tên quốc tế
-                { wch: 24 }, // Tên viết tắt
-                { wch: 55 }, // Địa chỉ
-                { wch: 24 }  // Trạng thái
+                { wch: 42 }, // Tên doanh nghiệp
+                { wch: 36 }, // Tên quốc tế
+                { wch: 22 }, // Tên viết tắt
+                { wch: 52 }, // Địa chỉ
+                { wch: 28 }  // Trạng thái
             ];
-            worksheet['!cols'] = colWidths;
 
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, 'TraCuuDoanhNghiep');
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'TraCuuMST');
 
             const now = new Date();
-            const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-            const fileName = `Tra_Cuu_Doanh_Nghiep_${timestamp}.xlsx`;
-
-            XLSX.writeFile(workbook, fileName);
-            showToast(`Đã xuất thành công file ${fileName}`, 'success');
+            const dateTag = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+            XLSX.writeFile(wb, `TraCuu_DoanhNghiep_${dateTag}.xlsx`);
+            showToast(`Đã xuất file Excel (${validRows.length} doanh nghiệp).`, 'success');
         }
 
         // ==========================================
-        // 6. CÁC NÚT CÔNG CỤ & THÔNG BÁO TOAST
+        // 9. KHỞI CHẠY ỨNG DỤNG & GẮN SỰ KIỆN NÚT BẤM
         // ==========================================
-        function fillSampleData() {
-            const sampleMsts = [
-                '0313355240', // Công ty Cổ phần Thanh toán Quốc gia / VietQR mẫu
-                '0100109106', // Tập đoàn Bưu chính Viễn thông Việt Nam (VNPT)
-                '0300588569', // Công ty Cổ phần Sữa Việt Nam (Vinamilk)
-                '0101248141', // Công ty Cổ phần FPT
-                '0302777307'  // Công ty Cổ phần Thế Giới Di Động
-            ];
 
-            // Tìm dòng trống đầu tiên hoặc điền từ đầu nếu bảng trống
-            let startIdx = rowsData.findIndex(r => !r.mst.trim());
-            if (startIdx === -1) startIdx = rowsData.length;
-
-            if (startIdx + sampleMsts.length > rowsData.length) {
-                appendRows(sampleMsts.length + 5);
-            }
-
-            sampleMsts.forEach((mst, i) => {
-                const targetIdx = startIdx + i;
-                const input = sheetBody.querySelector(`input[data-row="${targetIdx}"]`);
-                if (input) {
-                    input.value = mst;
-                    rowsData[targetIdx].mst = mst;
-                    triggerRowLookup(targetIdx);
-                }
-            });
-
-            showToast('Đã điền 5 MST doanh nghiệp mẫu và đang tự động tra cứu...', 'info');
-        }
-
-        function clearAllData() {
-            fetchQueue.length = 0;
-            queuedRowIndices.clear();
-            rowsData = [];
-            sheetBody.innerHTML = '';
-            appendRows(CONFIG.INITIAL_ROWS);
-            updateStatistics();
-            activeCellRef.textContent = 'A1';
-            formulaPreview.textContent = 'Nhập hoặc dán (Ctrl+V) danh sách Mã số thuế vào cột A...';
-            showToast('Đã xóa toàn bộ dữ liệu trên bảng tính.', 'info');
-        }
-
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-
-            const styles = {
-                success: 'bg-[#185c37] text-white border-emerald-400/40',
-                warning: 'bg-amber-700 text-white border-amber-400/40',
-                error: 'bg-rose-700 text-white border-rose-400/40',
-                info: 'bg-gray-800 text-white border-gray-600'
-            };
-
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-lg shadow-lg border text-xs font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
-            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-
-            container.appendChild(toast);
-
-            // Hiệu ứng hiện ra
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
-
-            setTimeout(() => {
-                toast.classList.add('translate-y-2', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3200);
-        }
-
-        // ==========================================
-        // 7. GẮN SỰ KIỆN & KHỞI CHẠY ỨNG DỤNG
-        // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
-            // Khởi tạo 25 dòng trống mặc định
-            appendRows(CONFIG.INITIAL_ROWS);
+            // Khôi phục dữ liệu cũ từ localStorage hoặc khởi tạo 25 dòng trống
+            const restored = loadRowsFromLocalStorage();
+            if (!restored) {
+                rowsData = Array.from({ length: CONFIG.INITIAL_ROWS }, () => createEmptyRowState());
+            }
+            renderAllRows();
 
-            // Nút Tra cứu / Làm mới toàn bộ các dòng có MST
+            // Nút "Tra cứu / Làm mới"
             document.getElementById('btnLookupAll').addEventListener('click', () => {
                 let count = 0;
                 rowsData.forEach((row, idx) => {
-                    if (row.mst && row.mst.trim() !== '') {
-                        count++;
-                        triggerRowLookup(idx, true); // forceRefresh = true
+                    const mst = normalizeMst(row.mst);
+                    if (mst && row.status !== 'success') {
+                        if (isValidMstFormat(mst)) {
+                            enqueueLookup(idx, mst, 0);
+                            count++;
+                        } else {
+                            row.status = 'error';
+                            row.note = 'Thất bại';
+                            row.detailNote = 'MST không hợp lệ';
+                            renderRowCells(idx);
+                        }
                     }
                 });
-                if (count === 0) {
-                    showToast('Vui lòng nhập hoặc dán ít nhất 1 MST vào cột A.', 'warning');
-                    focusRowInput(0);
+                if (count > 0) {
+                    showToast(`Đã đưa ${count} MST vào hàng đợi tra cứu.`, 'info');
                 } else {
-                    showToast(`Đang làm mới dữ liệu cho ${count} MST...`, 'info');
+                    showToast('Tất cả các MST hợp lệ đã có kết quả hoặc bảng đang trống.', 'info');
                 }
             });
 
-            // Nút Điền dữ liệu mẫu
-            document.getElementById('btnSample').addEventListener('click', fillSampleData);
+            // Nút "Thử lại dòng lỗi"
+            document.getElementById('btnRetryErrors').addEventListener('click', () => {
+                let retryCount = 0;
+                rowsData.forEach((row, idx) => {
+                    const mst = normalizeMst(row.mst);
+                    if (mst && row.status === 'error' && isValidMstFormat(mst)) {
+                        enqueueLookup(idx, mst, 0);
+                        retryCount++;
+                    }
+                });
+                if (retryCount > 0) {
+                    showToast(`Đang thử tra cứu lại ${retryCount} dòng bị lỗi...`, 'info');
+                } else {
+                    showToast('Không có dòng lỗi nào cần thử lại.', 'info');
+                }
+            });
 
-            // Nút Thêm 20 dòng
+            // Nút "Điền dữ liệu mẫu"
+            document.getElementById('btnSample').addEventListener('click', () => {
+                const sampleMsts = ['0313355240', '0100109106', '0300588569', '0101243150'];
+                sampleMsts.forEach((mst, idx) => {
+                    if (!rowsData[idx]) rowsData[idx] = createEmptyRowState();
+                    Object.assign(rowsData[idx], createEmptyRowState());
+                    rowsData[idx].mst = mst;
+                    renderRowCells(idx);
+                    triggerRowLookup(idx);
+                });
+                saveRowsToLocalStorage();
+                showToast('Đã điền 4 MST doanh nghiệp mẫu.', 'success');
+            });
+
+            // Nút "Thêm 20 dòng"
             document.getElementById('btnAddRows').addEventListener('click', () => {
                 appendRows(CONFIG.ADD_ROWS_STEP);
                 showToast(`Đã thêm ${CONFIG.ADD_ROWS_STEP} dòng mới.`, 'info');
             });
 
-            // Nút Copy Table
-            document.getElementById('btnCopyTable').addEventListener('click', copyTableToClipboard);
-
-            // Nút Export XLSX
-            document.getElementById('btnExportXlsx').addEventListener('click', exportToXlsx);
-
-            // Modal xác nhận Xóa dữ liệu
+            // Hộp thoại xác nhận "Xóa dữ liệu"
             const confirmModal = document.getElementById('confirmModal');
             document.getElementById('btnClear').addEventListener('click', () => {
-                if (getPopulatedRows().length === 0) {
-                    showToast('Bảng tính hiện đang trống.', 'info');
-                    return;
-                }
                 confirmModal.classList.remove('hidden');
                 confirmModal.classList.add('flex');
             });
-
             document.getElementById('btnCancelClear').addEventListener('click', () => {
                 confirmModal.classList.add('hidden');
                 confirmModal.classList.remove('flex');
             });
-
             document.getElementById('btnConfirmClear').addEventListener('click', () => {
+                fetchQueue.length = 0;
+                queuedRowIndices.clear();
+                rowsData = Array.from({ length: CONFIG.INITIAL_ROWS }, () => createEmptyRowState());
+                localStorage.removeItem(STORAGE_KEY);
+                renderAllRows();
+                updateQueueIndicator();
                 confirmModal.classList.add('hidden');
                 confirmModal.classList.remove('flex');
-                clearAllData();
+                showToast('Đã xóa toàn bộ dữ liệu trên bảng.', 'info');
             });
+
+            // Nút Copy Table & Export XLSX
+            document.getElementById('btnCopyTable').addEventListener('click', copyTableToClipboard);
+            document.getElementById('btnExportXlsx').addEventListener('click', exportToXlsx);
+
+            // Áp dụng cấu hình chế độ kết nối & Proxy CORS
+            const modeSelect = document.getElementById('connectionModeSelect');
+            const proxyInput = document.getElementById('customProxyInput');
+            const delaySelect = document.getElementById('delayModeSelect');
+
+            delaySelect.addEventListener('change', () => {
+                CONFIG.REQUEST_DELAY_MS = parseInt(delaySelect.value, 10) || 4000;
+                if (fetchQueue.length > 0) {
+                    currentNextAllowedTimestamp = Math.max(currentNextAllowedTimestamp, lastApiCallTimestamp + CONFIG.REQUEST_DELAY_MS);
+                    refreshQueueWaitTimes();
+                }
+                updateQueueIndicator();
+                showToast(`Đã đổi giãn cách tra cứu thành ${CONFIG.REQUEST_DELAY_MS / 1000} giây/dòng.`, 'info');
+            });
+
+            document.getElementById('btnSaveProxy').addEventListener('click', () => {
+                connectionSettings.mode = modeSelect.value;
+                connectionSettings.customProxy = proxyInput.value.trim();
+                updateActiveRouteDisplay();
+                showToast(`Đã áp dụng chế độ kết nối: ${modeSelect.options[modeSelect.selectedIndex].text}`, 'success');
+            });
+            modeSelect.addEventListener('change', () => {
+                connectionSettings.mode = modeSelect.value;
+                updateActiveRouteDisplay();
+            });
+
+            updateActiveRouteDisplay();
+            updateQueueIndicator();
         });
     </script>
 </body>
