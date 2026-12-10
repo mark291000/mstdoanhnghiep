@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tra Cứu Thông Tin Doanh Nghiệp - Giao Diện Excel</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX) để xuất file Excel thật sự -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <!-- Font Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f3f2f1;
+            color: #252423;
+            overflow: hidden; /* Giữ toàn bộ app vừa màn hình, cuộn bên trong vùng bảng tính */
+        }
+
+        /* Thanh cuộn tinh tế giống Office / Excel */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-left: 1px solid #e1dfdd;
+            border-top: 1px solid #e1dfdd;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c8c6c4;
+            border-radius: 5px;
+            border: 2px solid #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a19f9d;
+        }
+
+        /* Lưới bảng tính Excel */
+        .excel-grid {
+            border-collapse: separate;
+            border-spacing: 0;
+            table-layout: fixed;
+            width: max-content;
+            min-width: 100%;
+        }
+
+        .excel-grid th,
+        .excel-grid td {
+            border-right: 1px solid #d4d4d4;
+            border-bottom: 1px solid #d4d4d4;
+            height: 32px;
+            box-sizing: border-box;
+        }
+
+        /* Header chữ cái cột (A, B, C...) */
+        .excel-col-letter {
+            background-color: #f8f9fa;
+            color: #444746;
+            font-weight: 600;
+            font-size: 11px;
+            text-align: center;
+            height: 24px !important;
+            border-bottom: 1px solid #bfbfbf !important;
+            user-select: none;
+            position: sticky;
+            top: 0;
+            z-index: 25;
+        }
+
+        /* Header tiêu đề cột */
+        .excel-col-header {
+            background-color: #eef3f0;
+            color: #185c37;
+            font-weight: 600;
+            font-size: 12.5px;
+            padding: 0 10px;
+            text-align: left;
+            height: 32px !important;
+            border-bottom: 2px solid #217346 !important;
+            user-select: none;
+            position: sticky;
+            top: 24px;
+            z-index: 25;
+        }
+
+        /* Ô góc trên bên trái */
+        .excel-corner-top {
+            position: sticky;
+            left: 0;
+            top: 0;
+            z-index: 35 !important;
+            background-color: #f8f9fa;
+            border-right: 1px solid #bfbfbf !important;
+            border-bottom: 1px solid #bfbfbf !important;
+        }
+
+        .excel-corner-sub {
+            position: sticky;
+            left: 0;
+            top: 24px;
+            z-index: 35 !important;
+            background-color: #eef3f0;
+            border-right: 1px solid #bfbfbf !important;
+            border-bottom: 2px solid #217346 !important;
+        }
+
+        /* Cột số thứ tự dòng (1, 2, 3...) */
+        .excel-row-num {
+            background-color: #f8f9fa;
+            color: #595959;
+            font-size: 12px;
+            font-weight: 500;
+            text-align: center;
+            user-select: none;
+            position: sticky;
+            left: 0;
+            z-index: 15;
+            border-right: 1px solid #bfbfbf !important;
+        }
+
+        tr:hover .excel-row-num {
+            background-color: #e6f2ec;
+            color: #217346;
+            font-weight: 600;
+        }
+
+        /* Ô nhập liệu MST */
+        .cell-mst-wrapper {
+            padding: 0;
+            background-color: #ffffff;
+            position: relative;
+        }
+
+        .cell-mst-input {
+            width: 100%;
+            height: 100%;
+            border: none;
+            outline: none;
+            padding: 0 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            font-weight: 500;
+            color: #111827;
+            background: transparent;
+        }
+
+        .cell-mst-input:focus {
+            box-shadow: inset 0 0 0 2px #217346;
+            background-color: #f6fbf8;
+        }
+
+        /* Các ô kết quả khóa chỉnh sửa (Read-only) */
+        .cell-readonly {
+            background-color: #f9fafb;
+            color: #374151;
+            font-size: 12.5px;
+            padding: 0 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            user-select: text; /* Cho phép bôi đen copy nhưng không cho nhập */
+            cursor: default;
+        }
+
+        tr:nth-child(even) .cell-readonly {
+            background-color: #f4f6f8;
+        }
+
+        tr:hover .cell-readonly {
+            background-color: #eef6f1;
+        }
+
+        /* Spinner loading nhỏ gọn */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner-sm {
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            border: 2px solid rgba(33, 115, 70, 0.25);
+            border-top-color: #217346;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col select-none">
+
+    <!-- 1. THANH TIÊU ĐỀ PHONG CÁCH EXCEL -->
+    <header class="bg-[#217346] text-white px-4 py-2 flex items-center justify-between shadow-sm shrink-0">
+        <div class="flex items-center gap-3">
+            <!-- Icon Excel SVG -->
+            <div class="bg-white/15 p-1.5 rounded flex items-center justify-center">
+                <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="3" y1="9" x2="21" y2="9"></line>
+                    <line x1="3" y1="15" x2="21" y2="15"></line>
+                    <line x1="9" y1="3" x2="9" y2="21"></line>
+                    <line x1="15" y1="3" x2="15" y2="21"></line>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight">
+                    Tra Cứu Thông Tin Doanh Nghiệp (MST)
+                </h1>
+                <p class="text-[11px] text-emerald-100 hidden sm:block">
+                    Nguồn dữ liệu: VietQR Business API • Hỗ trợ dán hàng loạt từ Excel
+                </p>
+            </div>
+        </div>
+
+        <!-- Thống kê trạng thái & Tiến trình -->
+        <div class="flex items-center gap-2 sm:gap-4 text-xs">
+            <div id="queueBadge" class="hidden items-center gap-1.5 bg-amber-500/20 border border-amber-300/40 text-amber-100 px-2.5 py-1 rounded-full font-medium">
+                <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+                <span id="queueText">Đang tra cứu...</span>
+            </div>
+            <div class="bg-[#185c37] px-3 py-1.5 rounded border border-white/15 flex items-center gap-3">
+                <span title="Tổng số dòng có MST">MST: <strong id="statTotal" class="font-mono text-white">0</strong></span>
+                <span class="text-white/30">|</span>
+                <span title="Tra cứu thành công" class="text-emerald-200">Hợp lệ: <strong id="statSuccess" class="font-mono text-white">0</strong></span>
+                <span class="text-white/30">|</span>
+                <span title="Không tìm thấy hoặc lỗi" class="text-rose-200">Lỗi: <strong id="statError" class="font-mono text-white">0</strong></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. THANH CÔNG CỤ (RIBBON TOOLBAR) -->
+    <div class="bg-[#f8f9fa] border-b border-[#d4d4d4] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <!-- Nhóm nút thao tác dữ liệu -->
+        <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnLookupAll" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-[#217346] hover:bg-[#185c37] active:bg-[#13492b] text-white shadow-xs transition cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                    <path d="M16 21h5v-5"/>
+                </svg>
+                <span>Tra cứu / Làm mới</span>
+            </button>
+
+            <button id="btnSample" type="button"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 transition cursor-pointer"
+                title="Điền nhanh một số MST doanh nghiệp mẫu để kiểm tra">
+                <svg class="w-3.5 h-3.5 text-[#217346]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Điền dữ liệu mẫu</span>
+            </button>
+
+            <button id="btnClear" type="button"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium bg-white hover:bg-rose-50 text-rose-700 border border-gray-300 hover:border-rose-300 transition cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Xóa dữ liệu</span>
+            </button>
+        </div>
+
+        <!-- Nhóm nút xuất dữ liệu -->
+        <div class="flex items-center gap-1.5">
+            <button id="btnCopyTable" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-white hover:bg-gray-100 text-gray-800 border border-gray-300 shadow-2xs transition cursor-pointer"
+                title="Sao chép dạng bảng (TSV) để dán trực tiếp vào Excel / Google Sheets">
+                <svg class="w-3.5 h-3.5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>Copy Table</span>
+            </button>
+
+            <button id="btnExportXlsx" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-[#107c41] hover:bg-[#0b5c2f] text-white shadow-2xs transition cursor-pointer"
+                title="Tải xuống tệp Microsoft Excel (.xlsx)">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export XLSX</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. THANH CÔNG THỨC (FORMULA BAR GIẢ LẬP EXCEL) -->
+    <div class="bg-white border-b border-[#d4d4d4] px-2 py-1 flex items-center gap-2 text-xs shrink-0">
+        <div id="activeCellRef" class="w-14 text-center font-mono font-semibold text-gray-700 bg-gray-100 border border-gray-300 rounded py-0.5">
+            A1
+        </div>
+        <div class="text-gray-400 font-serif italic font-bold px-1 select-none">fx</div>
+        <div id="formulaPreview" class="flex-1 text-gray-600 truncate font-mono text-[12px] bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
+            Nhập hoặc dán (Ctrl+V) danh sách Mã số thuế vào cột A...
+        </div>
+    </div>
+
+    <!-- 4. VÙNG BẢNG TÍNH CHÍNH (SPREADSHEET VIEWPORT) -->
+    <main id="sheetContainer" class="flex-1 overflow-auto bg-white relative">
+        <table class="excel-grid" id="excelTable">
+            <colgroup>
+                <col style="width: 46px;">  <!-- STT -->
+                <col style="width: 145px;"> <!-- A: MST -->
+                <col style="width: 310px;"> <!-- B: Tên doanh nghiệp -->
+                <col style="width: 260px;"> <!-- C: Tên quốc tế -->
+                <col style="width: 170px;"> <!-- D: Tên viết tắt -->
+                <col style="width: 380px;"> <!-- E: Địa chỉ -->
+                <col style="width: 190px;"> <!-- F: Trạng thái / Ghi chú -->
+            </colgroup>
+            <thead>
+                <!-- Hàng ký hiệu cột Excel: A, B, C, D, E, F -->
+                <tr>
+                    <th class="excel-corner-top"></th>
+                    <th class="excel-col-letter">A</th>
+                    <th class="excel-col-letter">B</th>
+                    <th class="excel-col-letter">C</th>
+                    <th class="excel-col-letter">D</th>
+                    <th class="excel-col-letter">E</th>
+                    <th class="excel-col-letter">F</th>
+                </tr>
+                <!-- Hàng tiêu đề cột dữ liệu -->
+                <tr>
+                    <th class="excel-corner-sub text-center text-[11px] text-gray-500 font-normal">#</th>
+                    <th class="excel-col-header">
+                        <div class="flex items-center justify-between">
+                            <span>MST</span>
+                            <span class="text-[10px] font-normal bg-[#217346] text-white px-1.5 py-0.2 rounded">Nhập / Dán</span>
+                        </div>
+                    </th>
+                    <th class="excel-col-header">Tên doanh nghiệp</th>
+                    <th class="excel-col-header">Tên quốc tế</th>
+                    <th class="excel-col-header">Tên viết tắt</th>
+                    <th class="excel-col-header">Địa chỉ</th>
+                    <th class="excel-col-header">Trạng thái / Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody id="sheetBody">
+                <!-- Các dòng sẽ được khởi tạo bằng JavaScript -->
+            </tbody>
+        </table>
+
+        <!-- Thanh nút thêm dòng ở cuối bảng -->
+        <div class="sticky left-0 p-3 bg-gray-50/90 border-b border-gray-200 flex items-center gap-3">
+            <button id="btnAddRows" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-white hover:bg-emerald-50 text-[#217346] border border-[#217346]/40 shadow-2xs transition cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Thêm 20 dòng</span>
+            </button>
+            <span class="text-xs text-gray-500">
+                Mẹo: Bạn có thể bôi đen cột MST từ Excel và nhấn <strong>Ctrl+V</strong> trực tiếp vào bất kỳ ô nào ở cột A.
+            </span>
+        </div>
+    </main>
+
+    <!-- 5. THANH TRẠNG THÁI DƯỚI CÙNG (EXCEL STATUS BAR) -->
+    <footer class="bg-[#f3f2f1] border-t border-[#d4d4d4] px-3 py-1 flex items-center justify-between text-[11px] text-gray-600 shrink-0">
+        <div class="flex items-center gap-3">
+            <span class="font-medium text-[#217346]">● Sẵn sàng</span>
+            <span class="hidden sm:inline text-gray-400">|</span>
+            <span class="hidden sm:inline">Các cột B → F được khóa chỉnh sửa tự động</span>
+        </div>
+        <div class="flex items-center gap-3">
+            <span>Tổng số dòng: <strong id="totalRowsLabel">25</strong></span>
+            <span>|</span>
+            <span>Cache phiên: <strong id="cacheCountLabel">0</strong> MST</span>
+        </div>
+    </footer>
+
+    <!-- TOAST THÔNG BÁO (THAY THẾ ALERT) -->
+    <div id="toastContainer" class="fixed bottom-9 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- HỘP THOẠI XÁC NHẬN XÓA DỮ LIỆU (THAY THẾ CONFIRM) -->
+    <div id="confirmModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl border border-gray-200 max-w-sm w-full p-5">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                        <line x1="12" y1="9" x2="12" y2="13"></line>
+                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-900">Xóa toàn bộ dữ liệu?</h3>
+                    <p class="text-xs text-gray-500 mt-0.5">Hành động này sẽ làm trống tất cả các dòng trong bảng tính hiện tại.</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button id="btnCancelClear" type="button"
+                    class="px-3 py-1.5 rounded text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer">
+                    Hủy bỏ
+                </button>
+                <button id="btnConfirmClear" type="button"
+                    class="px-3 py-1.5 rounded text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                    Xóa tất cả
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ỨNG DỤNG TRA CỨU THÔNG TIN DOANH NGHIỆP (GIAO DIỆN EXCEL)
+         * API: https://api.vietqr.io/v2/business/{mst}
+         */
+
+        // ==========================================
+        // 1. CẤU HÌNH & TRẠNG THÁI HỆ THỐNG
+        // ==========================================
+        const CONFIG = {
+            INITIAL_ROWS: 25,
+            ADD_ROWS_STEP: 20,
+            API_BASE: 'https://api.vietqr.io/v2/business/',
+            MAX_CONCURRENT_REQUESTS: 3, // Giới hạn tối đa 3 request chạy song song để tránh rate-limit
+            REQUEST_DELAY_MS: 220       // Độ trễ nhẹ giữa các lượt gọi API
+        };
+
+        // Lưu trữ dữ liệu từng dòng theo index (0, 1, 2...)
+        let rowsData = [];
+        // Bộ nhớ đệm kết quả theo MST đã tra cứu trong phiên làm việc
+        const businessCache = new Map();
+        // Hàng đợi xử lý bất đồng bộ có kiểm soát
+        const fetchQueue = [];
+        const queuedRowIndices = new Set();
+        let activeWorkers = 0;
+
+        // Tham chiếu DOM
+        const sheetBody = document.getElementById('sheetBody');
+        const activeCellRef = document.getElementById('activeCellRef');
+        const formulaPreview = document.getElementById('formulaPreview');
+
+        // ==========================================
+        // 2. KHỞI TẠO & RENDER DÒNG BẢNG TÍNH
+        // ==========================================
+        function createEmptyRowState() {
+            return {
+                mst: '',
+                name: '',
+                internationalName: '',
+                shortName: '',
+                address: '',
+                status: 'idle', // idle | loading | success | error
+                note: ''
+            };
+        }
+
+        function appendRows(count) {
+            const startIndex = rowsData.length;
+            const fragment = document.createDocumentFragment();
+
+            for (let i = 0; i < count; i++) {
+                const rowIndex = startIndex + i;
+                rowsData.push(createEmptyRowState());
+
+                const tr = document.createElement('tr');
+                tr.dataset.rowIndex = rowIndex;
+
+                // Cột số thứ tự dòng
+                const tdNum = document.createElement('td');
+                tdNum.className = 'excel-row-num';
+                tdNum.textContent = rowIndex + 1;
+                tr.appendChild(tdNum);
+
+                // Cột A: MST (Cho phép nhập & dán)
+                const tdMst = document.createElement('td');
+                tdMst.className = 'cell-mst-wrapper';
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'cell-mst-input';
+                input.dataset.row = rowIndex;
+                input.placeholder = rowIndex === 0 ? 'Nhập hoặc dán MST...' : '';
+                input.autocomplete = 'off';
+                input.spellcheck = false;
+
+                // Sự kiện trên ô nhập MST
+                input.addEventListener('focus', () => handleCellFocus(rowIndex, 'A', input.value));
+                input.addEventListener('input', (e) => {
+                    const val = e.target.value;
+                    rowsData[rowIndex].mst = val;
+                    formulaPreview.textContent = val || '(Trống)';
+                    if (!val.trim()) {
+                        resetRowOutput(rowIndex);
+                    }
+                });
+                input.addEventListener('blur', () => triggerRowLookup(rowIndex));
+                input.addEventListener('keydown', (e) => handleMstKeyDown(e, rowIndex));
+                input.addEventListener('paste', (e) => handleMstPaste(e, rowIndex));
+
+                tdMst.appendChild(input);
+                tr.appendChild(tdMst);
+
+                // Các cột kết quả B, C, D, E, F (Khóa chỉnh sửa - Read-only)
+                const readonlyCols = [
+                    { key: 'name', letter: 'B' },
+                    { key: 'internationalName', letter: 'C' },
+                    { key: 'shortName', letter: 'D' },
+                    { key: 'address', letter: 'E' },
+                    { key: 'note', letter: 'F' }
+                ];
+
+                readonlyCols.forEach(col => {
+                    const td = document.createElement('td');
+                    td.className = 'cell-readonly';
+                    td.dataset.col = col.key;
+                    td.addEventListener('click', () => {
+                        const text = rowsData[rowIndex][col.key] || '';
+                        handleCellFocus(rowIndex, col.letter, text);
+                    });
+                    tr.appendChild(td);
+                });
+
+                fragment.appendChild(tr);
+            }
+
+            sheetBody.appendChild(fragment);
+            document.getElementById('totalRowsLabel').textContent = rowsData.length;
+        }
+
+        function handleCellFocus(rowIndex, colLetter, value) {
+            activeCellRef.textContent = `${colLetter}${rowIndex + 1}`;
+            formulaPreview.textContent = value ? value : '(Ô trống)';
+        }
+
+        // ==========================================
+        // 3. XỬ LÝ BÀN PHÍM & DÁN DANH SÁCH (PASTE)
+        // ==========================================
+        function handleMstKeyDown(e, rowIndex) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                triggerRowLookup(rowIndex);
+                focusRowInput(rowIndex + 1);
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                focusRowInput(rowIndex + 1);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (rowIndex > 0) focusRowInput(rowIndex - 1);
+            }
+        }
+
+        function focusRowInput(targetIndex) {
+            if (targetIndex >= rowsData.length) {
+                appendRows(10);
+            }
+            const nextInput = sheetBody.querySelector(`input[data-row="${targetIndex}"]`);
+            if (nextInput) {
+                nextInput.focus();
+                nextInput.select();
+            }
+        }
+
+        /**
+         * Xử lý dán danh sách nhiều dòng MST từ Excel / Notepad
+         */
+        function handleMstPaste(e, startRowIndex) {
+            const clipboardData = e.clipboardData || window.clipboardData;
+            if (!clipboardData) return;
+
+            const pastedText = clipboardData.getData('text');
+            if (!pastedText) return;
+
+            // Tách theo dòng (\r\n, \n, \r)
+            const rawLines = pastedText.split(/\r?\n|\r/);
+            // Lọc bỏ các dòng trống ở cuối nếu có (thường gặp khi copy từ Excel)
+            while (rawLines.length > 0 && rawLines[rawLines.length - 1].trim() === '') {
+                rawLines.pop();
+            }
+
+            // Nếu chỉ dán 1 dòng đơn lẻ và không có tab, để trình duyệt dán bình thường rồi tra cứu
+            if (rawLines.length <= 1 && !pastedText.includes('\t')) {
+                setTimeout(() => {
+                    const input = sheetBody.querySelector(`input[data-row="${startRowIndex}"]`);
+                    if (input) {
+                        rowsData[startRowIndex].mst = input.value;
+                        triggerRowLookup(startRowIndex);
+                    }
+                }, 10);
+                return;
+            }
+
+            // Chặn hành vi dán mặc định để phân bổ xuống nhiều dòng
+            e.preventDefault();
+
+            // Lấy cột đầu tiên nếu người dùng lỡ copy nhiều cột từ Excel
+            const mstList = rawLines.map(line => line.split('\t')[0].trim());
+
+            // Tự động mở rộng thêm dòng nếu danh sách dài hơn số dòng hiện tại
+            const requiredTotalRows = startRowIndex + mstList.length;
+            if (requiredTotalRows > rowsData.length) {
+                const extraNeeded = requiredTotalRows - rowsData.length + 5;
+                appendRows(extraNeeded);
+            }
+
+            let validCount = 0;
+            mstList.forEach((rawMst, offset) => {
+                const targetIdx = startRowIndex + offset;
+                const input = sheetBody.querySelector(`input[data-row="${targetIdx}"]`);
+                if (input) {
+                    input.value = rawMst;
+                    rowsData[targetIdx].mst = rawMst;
+                    if (rawMst) {
+                        validCount++;
+                        triggerRowLookup(targetIdx);
+                    } else {
+                        resetRowOutput(targetIdx);
+                    }
+                }
+            });
+
+            if (validCount > 0) {
+                showToast(`Đã dán ${validCount} MST và tự động đưa vào hàng đợi tra cứu.`, 'info');
+            }
+        }
+
+        // ==========================================
+        // 4. HÀNG ĐỢI TRA CỨU API & CACHE
+        // ==========================================
+        function normalizeMst(raw) {
+            // Loại bỏ khoảng trắng thừa nhưng giữ dấu gạch ngang cho chi nhánh (VD: 0313355240-001)
+            return (raw || '').trim().replace(/\s+/g, '');
+        }
+
+        function isValidMstFormat(mst) {
+            // MST Việt Nam chuẩn gồm 10 chữ số hoặc 10 chữ số + '-' + 3 chữ số chi nhánh
+            return /^\d{10}(-\d{3})?$/.test(mst);
+        }
+
+        function resetRowOutput(rowIndex) {
+            const row = rowsData[rowIndex];
+            row.name = '';
+            row.internationalName = '';
+            row.shortName = '';
+            row.address = '';
+            row.status = 'idle';
+            row.note = '';
+            renderRowCells(rowIndex);
+            updateStatistics();
+        }
+
+        function triggerRowLookup(rowIndex, forceRefresh = false) {
+            const row = rowsData[rowIndex];
+            if (!row) return;
+
+            const cleanMst = normalizeMst(row.mst);
+            // Cập nhật lại ô input nếu có khoảng trắng thừa
+            const input = sheetBody.querySelector(`input[data-row="${rowIndex}"]`);
+            if (input && input.value !== cleanMst) {
+                input.value = cleanMst;
+                row.mst = cleanMst;
+            }
+
+            if (!cleanMst) {
+                resetRowOutput(rowIndex);
+                return;
+            }
+
+            // Kiểm tra định dạng MST trước khi gọi API
+            if (!isValidMstFormat(cleanMst)) {
+                row.name = '';
+                row.internationalName = '';
+                row.shortName = '';
+                row.address = '';
+                row.status = 'error';
+                row.note = 'MST không đúng định dạng (10 hoặc 13 số)';
+                renderRowCells(rowIndex);
+                updateStatistics();
+                return;
+            }
+
+            // Kiểm tra Cache trong phiên làm việc
+            if (!forceRefresh && businessCache.has(cleanMst)) {
+                const cached = businessCache.get(cleanMst);
+                applyLookupResult(rowIndex, cached);
+                return;
+            }
+
+            // Đánh dấu trạng thái đang chờ / đang tải
+            row.status = 'loading';
+            row.note = 'Đang tra cứu...';
+            renderRowCells(rowIndex);
+            updateStatistics();
+
+            // Đưa vào hàng đợi nếu chưa có
+            if (!queuedRowIndices.has(rowIndex)) {
+                queuedRowIndices.add(rowIndex);
+                fetchQueue.push({ rowIndex, mst: cleanMst, forceRefresh });
+                processQueue();
+            }
+        }
+
+        async function processQueue() {
+            while (activeWorkers < CONFIG.MAX_CONCURRENT_REQUESTS && fetchQueue.length > 0) {
+                const task = fetchQueue.shift();
+                queuedRowIndices.delete(task.rowIndex);
+
+                // Kiểm tra lại xem người dùng có vừa sửa/xóa ô này trong lúc chờ không
+                const currentMst = normalizeMst(rowsData[task.rowIndex]?.mst);
+                if (!currentMst || currentMst !== task.mst) {
+                    continue;
+                }
+
+                // Nếu trong lúc chờ hàng đợi, một dòng khác trùng MST đã tải xong vào cache
+                if (!task.forceRefresh && businessCache.has(task.mst)) {
+                    applyLookupResult(task.rowIndex, businessCache.get(task.mst));
+                    continue;
+                }
+
+                activeWorkers++;
+                updateQueueIndicator();
+
+                fetchBusinessInfo(task.mst)
+                    .then(result => {
+                        businessCache.set(task.mst, result);
+                        document.getElementById('cacheCountLabel').textContent = businessCache.size;
+                        // Áp dụng cho tất cả các dòng đang chứa cùng MST này
+                        rowsData.forEach((r, idx) => {
+                            if (normalizeMst(r.mst) === task.mst) {
+                                applyLookupResult(idx, result);
+                            }
+                        });
+                    })
+                    .finally(async () => {
+                        // Delay nhẹ để tránh spam API quá nhanh
+                        await new Promise(resolve => setTimeout(resolve, CONFIG.REQUEST_DELAY_MS));
+                        activeWorkers--;
+                        updateQueueIndicator();
+                        processQueue();
+                    });
+            }
+        }
+
+        async function fetchBusinessInfo(mst) {
+            try {
+                const response = await fetch(`${CONFIG.API_BASE}${encodeURIComponent(mst)}`, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (!response.ok) {
+                    if (response.status === 429) {
+                        return {
+                            status: 'error',
+                            note: 'Quá giới hạn truy vấn (429) - Thử lại sau'
+                        };
+                    }
+                    return {
+                        status: 'error',
+                        note: `Lỗi kết nối API (HTTP ${response.status})`
+                    };
+                }
+
+                const json = await response.json();
+
+                // VietQR trả về code === "00" và object data khi tìm thấy
+                if (json && json.code === '00' && json.data) {
+                    return {
+                        status: 'success',
+                        name: json.data.name || '',
+                        internationalName: json.data.internationalName || '',
+                        shortName: json.data.shortName || '',
+                        address: json.data.address || '',
+                        note: 'Thành công'
+                    };
+                } else {
+                    return {
+                        status: 'error',
+                        note: json?.desc || 'Không tìm thấy thông tin MST'
+                    };
+                }
+            } catch (err) {
+                return {
+                    status: 'error',
+                    note: 'Lỗi mạng hoặc bị chặn truy cập'
+                };
+            }
+        }
+
+        function applyLookupResult(rowIndex, result) {
+            const row = rowsData[rowIndex];
+            if (!row) return;
+
+            if (result.status === 'success') {
+                row.status = 'success';
+                row.name = result.name;
+                row.internationalName = result.internationalName;
+                row.shortName = result.shortName;
+                row.address = result.address;
+                row.note = result.note;
+            } else {
+                row.status = 'error';
+                row.name = '';
+                row.internationalName = '';
+                row.shortName = '';
+                row.address = '';
+                row.note = result.note;
+            }
+
+            renderRowCells(rowIndex);
+            updateStatistics();
+        }
+
+        /**
+         * Cập nhật giao diện các ô kết quả (B -> F) của một dòng
+         */
+        function renderRowCells(rowIndex) {
+            const tr = sheetBody.querySelector(`tr[data-row-index="${rowIndex}"]`);
+            if (!tr) return;
+
+            const row = rowsData[rowIndex];
+            const tdName = tr.querySelector('td[data-col="name"]');
+            const tdIntl = tr.querySelector('td[data-col="internationalName"]');
+            const tdShort = tr.querySelector('td[data-col="shortName"]');
+            const tdAddr = tr.querySelector('td[data-col="address"]');
+            const tdNote = tr.querySelector('td[data-col="note"]');
+
+            tdName.textContent = row.name;
+            tdName.title = row.name;
+
+            tdIntl.textContent = row.internationalName;
+            tdIntl.title = row.internationalName;
+
+            tdShort.textContent = row.shortName;
+            tdShort.title = row.shortName;
+
+            tdAddr.textContent = row.address;
+            tdAddr.title = row.address;
+
+            // Render cột Trạng thái / Ghi chú (F) trực quan
+            tdNote.innerHTML = '';
+            tdNote.title = row.note;
+
+            if (row.status === 'loading') {
+                tdNote.innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 text-[#217346] font-medium">
+                        <span class="spinner-sm"></span>
+                        <span>Đang tải...</span>
+                    </span>
+                `;
+            } else if (row.status === 'success') {
+                tdNote.innerHTML = `
+                    <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>Thành công</span>
+                    </span>
+                `;
+            } else if (row.status === 'error') {
+                tdNote.innerHTML = `
+                    <span class="inline-flex items-center gap-1 text-rose-600 font-medium">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <span>${escapeHtml(row.note)}</span>
+                    </span>
+                `;
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function updateStatistics() {
+            let total = 0;
+            let success = 0;
+            let error = 0;
+
+            rowsData.forEach(r => {
+                if (r.mst && r.mst.trim() !== '') {
+                    total++;
+                    if (r.status === 'success') success++;
+                    else if (r.status === 'error') error++;
+                }
+            });
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statSuccess').textContent = success;
+            document.getElementById('statError').textContent = error;
+        }
+
+        function updateQueueIndicator() {
+            const badge = document.getElementById('queueBadge');
+            const text = document.getElementById('queueText');
+            const pending = activeWorkers + fetchQueue.length;
+
+            if (pending > 0) {
+                badge.classList.remove('hidden');
+                badge.classList.add('inline-flex');
+                text.textContent = `Đang tra cứu (${pending})...`;
+            } else {
+                badge.classList.add('hidden');
+                badge.classList.remove('inline-flex');
+            }
+        }
+
+        // ==========================================
+        // 5. CHỨC NĂNG EXPORT XLSX & COPY TABLE
+        // ==========================================
+        function getPopulatedRows() {
+            return rowsData.filter(r => r.mst && r.mst.trim() !== '');
+        }
+
+        /**
+         * Copy toàn bộ bảng dạng TSV chuẩn để dán vào Excel / Google Sheets
+         */
+        function copyTableToClipboard() {
+            const populated = getPopulatedRows();
+            if (populated.length === 0) {
+                showToast('Chưa có dữ liệu MST nào để sao chép!', 'warning');
+                return;
+            }
+
+            const headers = [
+                'MST',
+                'Tên doanh nghiệp',
+                'Tên quốc tế',
+                'Tên viết tắt',
+                'Địa chỉ',
+                'Trạng thái / Ghi chú'
+            ];
+
+            // Làm sạch ký tự xuống dòng hoặc tab bên trong dữ liệu để không làm vỡ cột khi dán sang Excel
+            const sanitizeCell = (val) => String(val || '').replace(/[\t\r\n]+/g, ' ').trim();
+
+            const lines = [headers.join('\t')];
+            populated.forEach(row => {
+                lines.push([
+                    sanitizeCell(row.mst),
+                    sanitizeCell(row.name),
+                    sanitizeCell(row.internationalName),
+                    sanitizeCell(row.shortName),
+                    sanitizeCell(row.address),
+                    sanitizeCell(row.note)
+                ].join('\t'));
+            });
+
+            const tsvContent = lines.join('\n');
+
+            // Dùng textarea tạm + document.execCommand('copy') đảm bảo hoạt động ổn định trong mọi môi trường iframe
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = tsvContent;
+            tempTextarea.style.position = 'fixed';
+            tempTextarea.style.left = '-9999px';
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast(`Đã sao chép ${populated.length} dòng dữ liệu! Nhấn Ctrl+V trong Excel để dán.`, 'success');
+                } else {
+                    showToast('Không thể sao chép vào khay nhớ tạm.', 'error');
+                }
+            } catch (err) {
+                showToast('Lỗi khi sao chép dữ liệu.', 'error');
+            } finally {
+                document.body.removeChild(tempTextarea);
+            }
+        }
+
+        /**
+         * Xuất file Excel (.xlsx) sử dụng SheetJS
+         */
+        function exportToXlsx() {
+            const populated = getPopulatedRows();
+            if (populated.length === 0) {
+                showToast('Chưa có dữ liệu MST nào để xuất file Excel!', 'warning');
+                return;
+            }
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau giây lát.', 'error');
+                return;
+            }
+
+            const worksheetData = [
+                ['STT', 'MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái / Ghi chú']
+            ];
+
+            populated.forEach((row, index) => {
+                worksheetData.push([
+                    index + 1,
+                    row.mst,
+                    row.name,
+                    row.internationalName,
+                    row.shortName,
+                    row.address,
+                    row.note
+                ]);
+            });
+
+            const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
+
+            // Tự động căn chỉnh độ rộng cột cơ bản dựa trên độ dài nội dung
+            const colWidths = [
+                { wch: 6 },  // STT
+                { wch: 16 }, // MST
+                { wch: 45 }, // Tên doanh nghiệp
+                { wch: 40 }, // Tên quốc tế
+                { wch: 24 }, // Tên viết tắt
+                { wch: 55 }, // Địa chỉ
+                { wch: 24 }  // Trạng thái
+            ];
+            worksheet['!cols'] = colWidths;
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'TraCuuDoanhNghiep');
+
+            const now = new Date();
+            const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+            const fileName = `Tra_Cuu_Doanh_Nghiep_${timestamp}.xlsx`;
+
+            XLSX.writeFile(workbook, fileName);
+            showToast(`Đã xuất thành công file ${fileName}`, 'success');
+        }
+
+        // ==========================================
+        // 6. CÁC NÚT CÔNG CỤ & THÔNG BÁO TOAST
+        // ==========================================
+        function fillSampleData() {
+            const sampleMsts = [
+                '0313355240', // Công ty Cổ phần Thanh toán Quốc gia / VietQR mẫu
+                '0100109106', // Tập đoàn Bưu chính Viễn thông Việt Nam (VNPT)
+                '0300588569', // Công ty Cổ phần Sữa Việt Nam (Vinamilk)
+                '0101248141', // Công ty Cổ phần FPT
+                '0302777307'  // Công ty Cổ phần Thế Giới Di Động
+            ];
+
+            // Tìm dòng trống đầu tiên hoặc điền từ đầu nếu bảng trống
+            let startIdx = rowsData.findIndex(r => !r.mst.trim());
+            if (startIdx === -1) startIdx = rowsData.length;
+
+            if (startIdx + sampleMsts.length > rowsData.length) {
+                appendRows(sampleMsts.length + 5);
+            }
+
+            sampleMsts.forEach((mst, i) => {
+                const targetIdx = startIdx + i;
+                const input = sheetBody.querySelector(`input[data-row="${targetIdx}"]`);
+                if (input) {
+                    input.value = mst;
+                    rowsData[targetIdx].mst = mst;
+                    triggerRowLookup(targetIdx);
+                }
+            });
+
+            showToast('Đã điền 5 MST doanh nghiệp mẫu và đang tự động tra cứu...', 'info');
+        }
+
+        function clearAllData() {
+            fetchQueue.length = 0;
+            queuedRowIndices.clear();
+            rowsData = [];
+            sheetBody.innerHTML = '';
+            appendRows(CONFIG.INITIAL_ROWS);
+            updateStatistics();
+            activeCellRef.textContent = 'A1';
+            formulaPreview.textContent = 'Nhập hoặc dán (Ctrl+V) danh sách Mã số thuế vào cột A...';
+            showToast('Đã xóa toàn bộ dữ liệu trên bảng tính.', 'info');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-[#185c37] text-white border-emerald-400/40',
+                warning: 'bg-amber-700 text-white border-amber-400/40',
+                error: 'bg-rose-700 text-white border-rose-400/40',
+                info: 'bg-gray-800 text-white border-gray-600'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-lg shadow-lg border text-xs font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+
+            // Hiệu ứng hiện ra
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 7. GẮN SỰ KIỆN & KHỞI CHẠY ỨNG DỤNG
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            // Khởi tạo 25 dòng trống mặc định
+            appendRows(CONFIG.INITIAL_ROWS);
+
+            // Nút Tra cứu / Làm mới toàn bộ các dòng có MST
+            document.getElementById('btnLookupAll').addEventListener('click', () => {
+                let count = 0;
+                rowsData.forEach((row, idx) => {
+                    if (row.mst && row.mst.trim() !== '') {
+                        count++;
+                        triggerRowLookup(idx, true); // forceRefresh = true
+                    }
+                });
+                if (count === 0) {
+                    showToast('Vui lòng nhập hoặc dán ít nhất 1 MST vào cột A.', 'warning');
+                    focusRowInput(0);
+                } else {
+                    showToast(`Đang làm mới dữ liệu cho ${count} MST...`, 'info');
+                }
+            });
+
+            // Nút Điền dữ liệu mẫu
+            document.getElementById('btnSample').addEventListener('click', fillSampleData);
+
+            // Nút Thêm 20 dòng
+            document.getElementById('btnAddRows').addEventListener('click', () => {
+                appendRows(CONFIG.ADD_ROWS_STEP);
+                showToast(`Đã thêm ${CONFIG.ADD_ROWS_STEP} dòng mới.`, 'info');
+            });
+
+            // Nút Copy Table
+            document.getElementById('btnCopyTable').addEventListener('click', copyTableToClipboard);
+
+            // Nút Export XLSX
+            document.getElementById('btnExportXlsx').addEventListener('click', exportToXlsx);
+
+            // Modal xác nhận Xóa dữ liệu
+            const confirmModal = document.getElementById('confirmModal');
+            document.getElementById('btnClear').addEventListener('click', () => {
+                if (getPopulatedRows().length === 0) {
+                    showToast('Bảng tính hiện đang trống.', 'info');
+                    return;
+                }
+                confirmModal.classList.remove('hidden');
+                confirmModal.classList.add('flex');
+            });
+
+            document.getElementById('btnCancelClear').addEventListener('click', () => {
+                confirmModal.classList.add('hidden');
+                confirmModal.classList.remove('flex');
+            });
+
+            document.getElementById('btnConfirmClear').addEventListener('click', () => {
+                confirmModal.classList.add('hidden');
+                confirmModal.classList.remove('flex');
+                clearAllData();
+            });
+        });
+    </script>
+</body>
+</html>
