@@ -349,12 +349,13 @@
         <table class="excel-grid" id="excelTable">
             <colgroup>
                 <col style="width: 3.5%;">  <!-- STT -->
-                <col style="width: 11.5%;"> <!-- A: MST -->
-                <col style="width: 22%;">   <!-- B: Tên doanh nghiệp -->
-                <col style="width: 18%;">   <!-- C: Tên quốc tế -->
-                <col style="width: 11%;">   <!-- D: Tên viết tắt -->
-                <col style="width: 22%;">   <!-- E: Địa chỉ -->
-                <col style="width: 12%;">   <!-- F: Trạng thái / Ghi chú -->
+                <col style="width: 10.5%;"> <!-- A: MST -->
+                <col style="width: 19%;">   <!-- B: Tên doanh nghiệp -->
+                <col style="width: 15%;">   <!-- C: Tên quốc tế -->
+                <col style="width: 10%;">   <!-- D: Tên viết tắt -->
+                <col style="width: 19%;">   <!-- E: Địa chỉ -->
+                <col style="width: 10%;">   <!-- F: Trạng thái -->
+                <col style="width: 10%;"> <!-- G: Ghi chú -->
             </colgroup>
             <thead>
                 <!-- Hàng ký hiệu cột Excel: A, B, C, D, E, F -->
@@ -366,6 +367,7 @@
                     <th class="excel-col-letter">D</th>
                     <th class="excel-col-letter">E</th>
                     <th class="excel-col-letter">F</th>
+                    <th class="excel-col-letter">G</th>
                 </tr>
                 <!-- Hàng tiêu đề cột dữ liệu -->
                 <tr>
@@ -380,7 +382,8 @@
                     <th class="excel-col-header">Tên quốc tế</th>
                     <th class="excel-col-header">Tên viết tắt</th>
                     <th class="excel-col-header">Địa chỉ</th>
-                    <th class="excel-col-header">Trạng thái / Ghi chú</th>
+                    <th class="excel-col-header">Trạng thái</th>
+                    <th class="excel-col-header">Ghi chú</th>
                 </tr>
             </thead>
             <tbody id="sheetBody">
@@ -512,6 +515,7 @@
                 internationalName: '',
                 shortName: '',
                 address: '',
+                apiStatus: '',
                 status: 'idle', // 'idle' | 'queued' | 'loading' | 'success' | 'not_found' | 'error'
                 note: '',
                 shortCode: '',
@@ -584,6 +588,7 @@
                     internationalName: r.internationalName || '',
                     shortName: r.shortName || '',
                     address: r.address || '',
+                    apiStatus: r.apiStatus ?? '',
                     status: (r.status === 'loading' || r.status === 'queued') ? 'idle' : (r.status || 'idle'),
                     note: (r.status === 'loading' || r.status === 'queued') ? 'Chưa tra cứu xong (nhấn Tra cứu để tiếp tục)' : (r.note || ''),
                     shortCode: r.shortCode || ''
@@ -606,7 +611,8 @@
 
                 rowsData = parsed.map(item => ({
                     ...createEmptyRowState(),
-                    ...item
+                    ...item,
+                    status: item.status === 'success' && !Object.prototype.hasOwnProperty.call(item, 'apiStatus') ? 'idle' : (item.status || 'idle')
                 }));
 
                 // Đảm bảo tối thiểu 25 dòng hiển thị
@@ -617,13 +623,14 @@
                 // Nạp lại cache từ các dòng đã tra cứu thành công trước đó
                 rowsData.forEach(r => {
                     const mst = normalizeMst(r.mst);
-                    if (mst && r.status === 'success' && r.name) {
+                    if (mst && r.status === 'success' && r.name && Object.prototype.hasOwnProperty.call(r, 'apiStatus')) {
                         businessCache.set(mst, {
                             status: 'success',
                             name: r.name,
                             internationalName: r.internationalName,
                             shortName: r.shortName,
                             address: r.address,
+                            apiStatus: r.apiStatus ?? '',
                             note: r.note || 'Hợp lệ'
                         });
                     }
@@ -693,7 +700,7 @@
             tr.appendChild(tdMst);
 
             // Các cột B, C, D, E, F: Khóa chỉnh sửa (Read-only)
-            const readonlyCols = ['B', 'C', 'D', 'E', 'F'];
+            const readonlyCols = ['B', 'C', 'D', 'E', 'F', 'G'];
             readonlyCols.forEach((colLetter, idx) => {
                 const td = document.createElement('td');
                 td.className = 'cell-readonly';
@@ -704,7 +711,7 @@
                 td.addEventListener('click', () => {
                     updateFormulaBar(rowIndex, colLetter);
                     // Nếu đang ở cột F và dòng bị lỗi -> cho phép bấm trực tiếp để thử lại ngay
-                    if (colLetter === 'F' && rowsData[rowIndex]?.status === 'error') {
+                    if (colLetter === 'G' && rowsData[rowIndex]?.status === 'error') {
                         const mst = normalizeMst(rowsData[rowIndex].mst);
                         if (mst) {
                             enqueueLookup(rowIndex, mst, 0);
@@ -760,7 +767,10 @@
             const tdC = tr.children[3]; // Tên quốc tế
             const tdD = tr.children[4]; // Tên viết tắt
             const tdE = tr.children[5]; // Địa chỉ
-            const tdF = tr.children[6]; // Trạng thái / Ghi chú
+            const tdF = tr.children[6]; // Trạng thái
+            const tdG = tr.children[7]; // Ghi chú
+            tdF.textContent = row.apiStatus == null ? '' : String(row.apiStatus);
+            tdF.title = tdF.textContent;
 
             tdB.textContent = row.name || '';
             tdB.title = row.name || '';
@@ -775,19 +785,19 @@
             tdE.title = row.address || '';
 
             // Định dạng hiển thị cột trạng thái F ngắn gọn
-            tdF.title = row.detailNote || row.note || '';
+            tdG.title = row.detailNote || row.note || '';
             if (row.status === 'loading') {
-                tdF.innerHTML = `<span class="inline-flex items-center gap-1.5 text-[#217346] font-semibold"><span class="spinner-sm"></span><span>Đang tra cứu</span></span>`;
+                tdG.innerHTML = `<span class="inline-flex items-center gap-1.5 text-[#217346] font-semibold"><span class="spinner-sm"></span><span>Đang tra cứu</span></span>`;
             } else if (row.status === 'queued') {
-                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-amber-700 font-medium"><span>⏳</span><span>Chờ lượt...</span></span>`;
+                tdG.innerHTML = `<span class="inline-flex items-center gap-1 text-amber-700 font-medium"><span>⏳</span><span>Chờ lượt...</span></span>`;
             } else if (row.status === 'success') {
-                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-700 font-semibold"><span>✓</span><span>Thành công</span></span>`;
+                tdG.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-700 font-semibold"><span>✓</span><span>Thành công</span></span>`;
             } else if (row.status === 'not_found') {
-                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-orange-600 font-semibold"><span>⚠</span><span>Không tìm thấy mã số thuế</span></span>`;
+                tdG.innerHTML = `<span class="inline-flex items-center gap-1 text-orange-600 font-semibold"><span>⚠</span><span>Không tìm thấy mã số thuế</span></span>`;
             } else if (row.status === 'error') {
-                tdF.innerHTML = `<span class="inline-flex items-center gap-1 text-rose-600 font-semibold underline decoration-dotted cursor-pointer" title="${escapeHtml(row.detailNote || 'Thất bại')} (Bấm để thử lại)"><span>✕</span><span>Thất bại</span></span>`;
+                tdG.innerHTML = `<span class="inline-flex items-center gap-1 text-rose-600 font-semibold underline decoration-dotted cursor-pointer" title="${escapeHtml(row.detailNote || 'Thất bại')} (Bấm để thử lại)"><span>✕</span><span>Thất bại</span></span>`;
             } else {
-                tdF.textContent = row.note || '';
+                tdG.textContent = row.note || '';
             }
         }
 
@@ -841,7 +851,8 @@
                 C: row.internationalName,
                 D: row.shortName,
                 E: row.address,
-                F: row.note
+                F: row.apiStatus,
+                G: row.note
             };
             const val = mapColValue[colLetter] || '';
             previewEl.textContent = val || (colLetter === 'A'
@@ -971,6 +982,7 @@
                 row.internationalName = '';
                 row.shortName = '';
                 row.address = '';
+                row.apiStatus = '';
                 row.status = 'error';
                 row.note = 'Thất bại';
                 row.detailNote = 'MST không hợp lệ (cần 10 số hoặc 10-3 số)';
@@ -1106,6 +1118,7 @@
                             internationalName: d.internationalName || '',
                             shortName: d.shortName || '',
                             address: d.address || '',
+                            apiStatus: d.status ?? '',
                             note: 'Thành công',
                             detailNote: `Thành công (${route.type === 'direct' ? 'Trực tiếp' : 'Proxy'})`,
                             shortCode: 'OK',
@@ -1156,6 +1169,7 @@
             row.internationalName = result.internationalName || '';
             row.shortName = result.shortName || '';
             row.address = result.address || '';
+            row.apiStatus = result.apiStatus ?? '';
             row.status = result.status || 'error';
             row.shortCode = result.shortCode || '';
             if (row.status === 'success') {
@@ -1409,7 +1423,7 @@
                 return;
             }
 
-            const headers = ['MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái / Ghi chú'];
+            const headers = ['MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái', 'Ghi chú'];
             const sanitizeTsv = (val) => String(val || '').replace(/[\t\r\n]+/g, ' ').trim();
 
             const tsvLines = [
@@ -1420,6 +1434,7 @@
                     sanitizeTsv(r.internationalName),
                     sanitizeTsv(r.shortName),
                     sanitizeTsv(r.address),
+                    sanitizeTsv(r.apiStatus),
                     sanitizeTsv(r.note)
                 ].join('\t'))
             ];
@@ -1464,13 +1479,14 @@
             }
 
             const worksheetData = [
-                ['MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái / Ghi chú'],
+                ['MST', 'Tên doanh nghiệp', 'Tên quốc tế', 'Tên viết tắt', 'Địa chỉ', 'Trạng thái', 'Ghi chú'],
                 ...validRows.map(r => [
                     normalizeMst(r.mst),
                     r.name || '',
                     r.internationalName || '',
                     r.shortName || '',
                     r.address || '',
+                    r.apiStatus == null ? '' : String(r.apiStatus),
                     r.note || ''
                 ])
             ];
@@ -1482,7 +1498,8 @@
                 { wch: 36 }, // Tên quốc tế
                 { wch: 22 }, // Tên viết tắt
                 { wch: 52 }, // Địa chỉ
-                { wch: 28 }  // Trạng thái
+                { wch: 22 }, // Trạng thái
+                { wch: 28 }  // Ghi chú
             ];
 
             const wb = XLSX.utils.book_new();
